@@ -12,6 +12,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: devpilot-ai-backend:latest
     container_name: devpilot-backend
     ports:
       - "8000:7860"
@@ -32,9 +33,7 @@ services:
     restart: always
 
   celery_worker:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: devpilot-ai-backend:latest
     container_name: devpilot-celery-worker
     command: celery -A app.tasks.celery_app worker --loglevel=info --concurrency=4
     environment:

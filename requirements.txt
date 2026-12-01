@@ -50,7 +50,7 @@ uvloop
 rank-bm25
 
 # Cache & Async Tasks
-redis
+redis>=6.1.0
 celery
 
 # Anthropic
