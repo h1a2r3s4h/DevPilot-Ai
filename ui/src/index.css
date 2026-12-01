@@ -273,17 +273,19 @@ body::before {
 .message-markdown tr:last-child td { @apply border-b-0; }
 .message-markdown tr:nth-child(even) { @apply bg-zinc-900/10; }
 
-/* Modern Ambient Mesh & Gradient Styles */
+/* Studio Obsidian Minimal Background & Subtle Hairline Depth */
 .bg-mesh-dark {
-  background-color: #07070d;
+  background-color: #09090b;
   background-image: 
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(6, 182, 212, 0.12), rgba(59, 130, 246, 0.05), transparent 70%),
-    radial-gradient(circle at 95% 95%, rgba(99, 102, 241, 0.06), transparent 50%),
-    radial-gradient(circle at 5% 50%, rgba(6, 182, 212, 0.04), transparent 40%);
+    radial-gradient(ellipse 75% 40% at 50% -10%, rgba(6, 182, 212, 0.05), transparent 70%);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 .gradient-glow-cyan {
-  box-shadow: 0 0 35px -5px rgba(6, 182, 212, 0.25);
+  box-shadow: 0 0 24px -6px rgba(6, 182, 212, 0.16);
 }
 
 .gradient-border-card {

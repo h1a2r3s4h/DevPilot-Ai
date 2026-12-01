@@ -7,7 +7,6 @@ import {
   ChevronLeft, 
   ChevronRight,
   Settings,
-  ShieldCheck,
   X
 } from "lucide-react";
 import { DevPilotMark } from "./DevPilotMark";
@@ -65,17 +64,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               {!collapsed && (
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="font-heading text-sm font-bold text-zinc-100 tracking-tight leading-none truncate">
-                      DevPilot
-                    </h2>
-                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-medium">
-                      PRO
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-zinc-500 font-mono tracking-wide mt-1 block">
-                    Autonomous Runtime
-                  </span>
+                  <h2 className="font-heading text-sm font-bold text-zinc-100 tracking-tight leading-none truncate">
+                    DevPilot
+                  </h2>
                 </div>
               )}
             </div>
@@ -145,31 +136,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </nav>
         </div>
 
-        {/* Bottom Preferences and API Links */}
-        <div className="pt-4 border-t border-zinc-900/90 space-y-2">
+        {/* Bottom Preferences */}
+        <div className="pt-3 border-t border-zinc-900">
           <button
             onClick={() => {
               onOpenSettings();
               if (mobileDrawer && onCloseMobile) onCloseMobile();
             }}
-            title="Platform Preferences"
-            className={`w-full flex items-center gap-2.5 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/70 transition-colors ${
+            title="Settings"
+            className={`w-full flex items-center gap-2.5 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/70 transition-colors duration-150 ${
               collapsed ? "justify-center p-2.5" : "px-3 py-2"
             }`}
           >
             <Settings size={15} />
-            {!collapsed && <span>Settings & Sandbox</span>}
+            {!collapsed && <span>Settings</span>}
           </button>
-
-          {!collapsed && (
-            <div className="p-3 rounded-xl bg-zinc-900/50 border border-zinc-900 text-[10px] font-mono text-zinc-400 flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <ShieldCheck size={12} className="text-emerald-400" />
-                <span>Sandbox Isolated</span>
-              </span>
-              <span className="text-zinc-600 font-mono">PORT 8000</span>
-            </div>
-          )}
         </div>
       </aside>
     );

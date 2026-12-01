@@ -49,11 +49,17 @@ def planner_node(state: DevPilotGraphState) -> Dict[str, Any]:
     plan = plan_task(state["user_query"])
     steps = plan.get("steps", [])
 
-    planner_summary = f"Architected execution plan with {len(steps)} steps:\n" + "\n".join(
+    table_rows = "\n".join(
         [
-            f"{i+1}. Agent: `{s.get('agent', 'coder')}` | Tools: {s.get('tools', [])} | Task: {s.get('instruction', '')}"
+            f"| **{i+1}** | `{s.get('agent', 'coder').upper()}` | {', '.join(f'`{t}`' for t in s.get('tools', [])) or '`direct`'} | {str(s.get('instruction', '')).replace('|', '/')} |"
             for i, s in enumerate(steps)
         ]
+    )
+    planner_summary = (
+        f"## Orchestration Plan ({len(steps)} Stages)\n\n"
+        f"| Stage | Agent | Tools | Objective |\n"
+        f"| :--- | :--- | :--- | :--- |\n"
+        f"{table_rows}"
     )
     planner_output = AgentOutput(
         agent="planner",

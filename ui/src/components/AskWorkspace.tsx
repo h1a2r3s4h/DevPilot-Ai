@@ -635,7 +635,7 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
 
           <button
             onClick={handleNewChat}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-mono bg-gradient-to-r from-cyan-500 via-cyan-600 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold transition-all shadow-md shadow-cyan-500/25 border border-cyan-400/30 active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 hover:bg-white text-zinc-950 transition-all duration-150 active:scale-95"
             title="Start new conversation"
           >
             <Plus size={13} />
@@ -653,32 +653,25 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
         >
           {messages.length === 0 ? (
             /* Welcome / Empty State Screen */
-            <div className="max-w-3xl w-full mx-auto my-auto flex flex-col items-center text-center py-5 sm:py-12 px-1 animate-fade-in-up">
-              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] sm:text-[11px] font-mono text-zinc-400 mb-5 sm:mb-6 shadow-2xs max-w-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                <span>Air-Gapped Local Engine</span>
-                <span className="text-zinc-600">•</span>
-                <span className="text-cyan-400 font-semibold truncate max-w-[140px] sm:max-w-none">{activeRepoName || "Active Repository"}</span>
+            <div className="max-w-2xl w-full mx-auto my-auto flex flex-col items-center text-center py-6 sm:py-12 px-2 animate-fade-in-up">
+              <div className="w-11 h-11 rounded-2xl bg-zinc-900 border border-zinc-800/80 flex items-center justify-center text-cyan-400 mb-5">
+                <DevPilotMark size={22} className="text-cyan-400" />
               </div>
 
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 mb-4 sm:mb-5 shadow-xl shadow-black/40">
-                <DevPilotMark size={26} className="text-cyan-400" />
-              </div>
-
-              <h2 className="font-heading text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight px-2">
-                Codebase Intelligence & Reasoning
+              <h2 className="font-heading text-xl sm:text-2xl font-semibold text-zinc-100 tracking-tight">
+                What would you like to explore?
               </h2>
-              <p className="text-[11px] sm:text-xs text-zinc-400 font-mono mt-2 max-w-lg leading-relaxed px-2">
-                Hybrid semantic retrieval (BM25 + FAISS + Cross-Encoder) grounded directly on local source trees.
+              <p className="text-xs text-zinc-500 font-sans mt-2 max-w-md leading-relaxed">
+                Ask questions grounded directly in <span className="text-zinc-300 font-mono">{activeRepoName || "your codebase"}</span>.
               </p>
 
               {/* Suggestions Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5 w-full mt-6 sm:mt-9 text-left">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 w-full mt-7 sm:mt-8 text-left">
                 {promptSuggestions.map((s, idx) => (
                   <button
                     key={idx}
                     onClick={() => handleSubmit(s.prompt)}
-                    className="p-4 rounded-2xl border border-zinc-800/70 bg-gradient-to-br from-zinc-900/70 via-zinc-900/40 to-zinc-950/80 hover:from-zinc-900 hover:to-cyan-950/30 hover:border-cyan-500/40 hover:shadow-xl hover:shadow-cyan-950/25 transition-all text-left flex flex-col justify-between group duration-200"
+                    className="p-3.5 sm:p-4 rounded-xl border border-zinc-800/70 bg-zinc-900/35 hover:bg-zinc-900/75 hover:border-zinc-700 transition-all duration-150 text-left flex flex-col justify-between group"
                   >
                     <div className="flex items-center gap-2 mb-2">
                       {s.icon}
@@ -726,21 +719,15 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
                     className="w-full min-w-0 flex flex-col pt-2 pb-6 border-b border-zinc-900/90 last:border-b-0 animate-fade-in"
                   >
                     {/* Assistant Header Bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800/60">
-                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 shrink-0 shadow-2xs">
-                          <DevPilotMark size={14} className="text-cyan-400" />
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3.5 border-b border-zinc-900">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-6 h-6 rounded-md bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 shrink-0">
+                          <DevPilotMark size={13} className="text-cyan-400" />
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-                          <span className="text-xs font-semibold text-zinc-100 font-mono tracking-tight">
-                            DevPilot Engine
-                          </span>
-                          <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-400 font-medium">
-                            Hybrid Grounded
-                          </span>
-                          <span className="text-zinc-600 text-xs">•</span>
-                          <span className="text-[11px] font-mono text-zinc-500">{m.timestamp}</span>
-                        </div>
+                        <span className="text-xs font-medium text-zinc-200">
+                          DevPilot
+                        </span>
+                        <span className="text-[11px] font-mono text-zinc-600">{m.timestamp}</span>
                       </div>
 
                       {/* Action buttons */}
@@ -1067,15 +1054,15 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
         )}
       </div>
 
-      {/* Expandable Low-Profile Composer Footer */}
-      <div className="p-2.5 sm:p-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-zinc-950/80 border-t border-zinc-900/80 shrink-0 backdrop-blur-2xl transition-colors duration-300">
-        <div className="max-w-5xl xl:max-w-6xl w-full mx-auto relative">
+      {/* Minimal Studio Composer Footer */}
+      <div className="p-2.5 sm:p-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-zinc-950/85 border-t border-zinc-900 shrink-0 backdrop-blur-xl transition-colors duration-200">
+        <div className="max-w-4xl xl:max-w-5xl w-full mx-auto relative">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (!showSlashMenu) handleSubmit();
             }}
-            className="rounded-2xl border border-zinc-800/80 bg-gradient-to-b from-zinc-900/90 via-zinc-900/70 to-zinc-950/90 backdrop-blur-xl p-2 sm:p-3 focus-within:border-cyan-500/60 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:shadow-xl focus-within:shadow-cyan-950/30 transition-all shadow-xl shadow-black/40 relative"
+            className="rounded-2xl border border-zinc-800 bg-zinc-900/55 p-2 sm:p-2.5 focus-within:border-zinc-700 focus-within:bg-zinc-900/75 transition-all duration-150 relative"
           >
             {/* Quick Slash Commands Popup */}
             {showSlashMenu && (
@@ -1118,41 +1105,35 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
               className="w-full bg-transparent px-3 py-2 text-[13px] font-sans text-zinc-100 placeholder:text-zinc-500 resize-none outline-none leading-relaxed min-h-[44px]"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2 sm:px-3 pt-2 sm:pt-2.5 border-t border-zinc-800/60 text-[11px] font-mono text-zinc-500">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <span className="flex items-center gap-1 text-zinc-400 min-w-0">
-                  <GitBranch size={11} className="text-cyan-400 shrink-0" />
-                  <span className="text-[10px] text-zinc-400 font-semibold truncate max-w-[90px] sm:max-w-none">{activeRepoName || "devpilot-ai"}</span>
-                </span>
-                <span className="text-zinc-700">•</span>
-                <span className="text-cyan-400 font-semibold cursor-pointer hover:underline text-[10px] shrink-0" onClick={() => { setInput("/"); setShowSlashMenu(true); }}>
-                  / quick actions
-                </span>
+            <div className="flex items-center justify-between gap-2 px-2 pt-2 border-t border-zinc-800/50 text-[11px] font-mono text-zinc-500">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  className="text-zinc-400 hover:text-zinc-200 transition-colors text-[11px]"
+                  onClick={() => { setInput("/"); setShowSlashMenu(true); }}
+                >
+                  / commands
+                </button>
                 {isListening && (
                   <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-[10px] font-mono animate-pulse shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
                     Listening...
                   </span>
                 )}
-                {input.length > 0 && !isListening && (
-                  <span className="hidden sm:inline text-zinc-500">
-                    • {input.length} chars
-                  </span>
-                )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 {/* Voice Input Microphone Trigger */}
                 <button
                   type="button"
                   onClick={toggleVoiceInput}
                   disabled={loading}
-                  className={`flex items-center justify-center p-2 rounded-xl border transition-all active:scale-95 disabled:opacity-40 ${
+                  className={`flex items-center justify-center p-2 rounded-lg border transition-all duration-150 active:scale-95 disabled:opacity-40 ${
                     isListening
-                      ? "bg-rose-500/20 border-rose-500/50 text-rose-400 animate-pulse shadow-md shadow-rose-500/25 ring-2 ring-rose-500/30"
-                      : "bg-gradient-to-b from-zinc-900 to-zinc-950 hover:from-zinc-800 hover:to-zinc-900 border-zinc-800 text-zinc-400 hover:text-cyan-400 hover:border-cyan-500/30 shadow-2xs"
+                      ? "bg-rose-500/15 border-rose-500/40 text-rose-400"
+                      : "bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800 text-zinc-400 hover:text-zinc-200"
                   }`}
-                  title={isListening ? "Listening... Click to stop" : "Speak prompt (Voice to Text)"}
+                  title={isListening ? "Stop voice input" : "Voice input"}
                 >
                   {isListening ? (
                     <MicOff size={14} className="text-rose-400" />
@@ -1165,7 +1146,7 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={handleStopGeneration}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 text-xs font-semibold transition-all active:scale-95 shadow-sm"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 text-xs font-medium transition-all duration-150 active:scale-95"
                   >
                     <Square size={11} className="fill-current" />
                     <span>Stop</span>
@@ -1174,7 +1155,7 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
                   <button
                     type="submit"
                     disabled={!input.trim()}
-                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 via-cyan-600 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-40 disabled:hover:from-cyan-600 disabled:hover:to-blue-600 text-white text-xs font-bold transition-all shadow-md shadow-cyan-500/25 active:scale-95 border border-cyan-400/20"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-white disabled:opacity-30 text-zinc-950 text-xs font-semibold transition-all duration-150 active:scale-95"
                   >
                     <Send size={12} />
                     <span>Send</span>

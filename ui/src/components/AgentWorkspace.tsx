@@ -18,7 +18,9 @@ import {
   Wrench,
   ChevronRight,
   Mic,
-  MicOff
+  MicOff,
+  Download,
+  FileText
 } from "lucide-react";
 import { streamAgentRun, fetchAgentPlan, type AgentStep } from "../utils/api";
 import { DiffPreviewModal } from "./DiffPreviewModal";
@@ -66,6 +68,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
   const [planLoading, setPlanLoading] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
   const [mobilePane, setMobilePane] = useState<"pipeline" | "inspector">("pipeline");
+  const [inspectorView, setInspectorView] = useState<"stage" | "report">("stage");
 
   // Speech Recognition State
   const [isListening, setIsListening] = useState(false);
@@ -270,6 +273,36 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) || nodes[0];
 
+  const combinedReport = rawSteps.length > 0
+    ? rawSteps
+        .map(
+          (step, idx) =>
+            `# Stage ${idx + 1}: ${step.agent.toUpperCase()} (${step.status.toUpperCase()})\n` +
+            (step.tools_used && step.tools_used.length > 0
+              ? `> **Tools Dispatched:** ${step.tools_used.map((t) => `\`${t}\``).join(", ")}\n\n`
+              : "\n") +
+            (step.output || "")
+        )
+        .join("\n\n---\n\n")
+    : "";
+
+  const activeContent = inspectorView === "report" && combinedReport ? combinedReport : selectedNode.output;
+
+  const handleDownloadReport = () => {
+    const content = combinedReport || selectedNode.output;
+    if (!content) return;
+    const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `devpilot-agent-report-${Date.now()}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast({ type: "success", title: "Report Exported", description: "Downloaded Markdown engineering report" });
+  };
+
   const presetTasks = [
     {
       title: "Implement Rate Limiting",
@@ -294,29 +327,19 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
   const candidateCode = extractedCodeMatch ? extractedCodeMatch[1] : "";
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-transparent overflow-hidden relative transition-colors duration-300 animate-fade-in">
-      {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 sm:px-6 py-3 border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-md z-10 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 shadow-2xs shrink-0">
-            <Workflow size={16} className="text-cyan-400" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="font-heading font-bold text-xs sm:text-sm text-zinc-100 flex flex-wrap items-center gap-2">
-              <span className="truncate">Multi-Agent Synthesis Engine</span>
-              <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 font-medium">
-                CLOSED-LOOP ARCHITECTURE
-              </span>
-            </h1>
-            <p className="text-[10px] sm:text-[11px] text-zinc-500 font-mono truncate">
-              Planner → Coder → Reviewer → Debugger → Executor
-            </p>
-          </div>
+    <div className="flex-1 flex flex-col h-full bg-transparent overflow-hidden relative transition-colors duration-200 animate-fade-in">
+      {/* Minimal Workspace Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-2.5 border-b border-zinc-900 bg-zinc-950/75 backdrop-blur-md z-10 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Workflow size={15} className="text-cyan-400 shrink-0" />
+          <span className="text-xs font-mono text-zinc-400 truncate">
+            {activeRepoName || "No active repository"}
+          </span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           {executing && (
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/15 to-blue-500/10 border border-cyan-500/30 text-[11px] sm:text-xs font-mono text-cyan-300 shadow-2xs">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-cyan-300">
               <Clock size={12} className="animate-spin text-cyan-400" />
               <span>{elapsedSeconds}s</span>
             </div>
@@ -328,7 +351,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
                 setDiffCode(candidateCode);
                 setIsDiffModalOpen(true);
               }}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-mono bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 text-zinc-200 hover:border-cyan-500/40 hover:text-cyan-300 transition-all shadow-2xs"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 transition-colors duration-150"
             >
               <FileCode size={13} className="text-cyan-400" />
               <span>Review Diff</span>
@@ -341,21 +364,21 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
       <div className="flex lg:hidden items-center gap-2 px-3 py-2 bg-zinc-950/90 border-b border-zinc-900 shrink-0">
         <button
           onClick={() => setMobilePane("pipeline")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-mono border transition-all ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-mono border transition-all duration-150 ${
             mobilePane === "pipeline"
-              ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-300 font-semibold"
-              : "bg-zinc-900/50 border-zinc-800/80 text-zinc-400"
+              ? "bg-zinc-900 border-zinc-700 text-zinc-100 font-medium"
+              : "bg-transparent border-zinc-900 text-zinc-500"
           }`}
         >
           <Terminal size={13} />
-          <span>Task & Pipeline ({rawSteps.length}/{nodes.length})</span>
+          <span>Pipeline ({rawSteps.length}/{nodes.length})</span>
         </button>
         <button
           onClick={() => setMobilePane("inspector")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-mono border transition-all ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-mono border transition-all duration-150 ${
             mobilePane === "inspector"
-              ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-300 font-semibold"
-              : "bg-zinc-900/50 border-zinc-800/80 text-zinc-400"
+              ? "bg-zinc-900 border-zinc-700 text-zinc-100 font-medium"
+              : "bg-transparent border-zinc-900 text-zinc-500"
           }`}
         >
           <Code2 size={13} />
@@ -369,14 +392,13 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
         <div
           className={`${
             mobilePane === "pipeline" ? "flex" : "hidden lg:flex"
-          } w-full lg:w-1/2 lg:border-r border-zinc-900 flex-col p-3.5 sm:p-6 overflow-y-auto gap-4 sm:gap-6 bg-zinc-950/40 min-w-0`}
+          } w-full lg:w-1/2 lg:border-r border-zinc-900 flex-col p-3.5 sm:p-5 overflow-y-auto gap-4 bg-zinc-950/30 min-w-0`}
         >
           {/* Task Composer Box */}
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-3 shadow-lg">
+          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3.5 space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
-                <Terminal size={14} className="text-cyan-400" />
-                Engineering Task Description
+              <label className="text-xs font-medium text-zinc-300">
+                Task Description
               </label>
               <div className="flex items-center gap-2">
                 <button
@@ -430,28 +452,24 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-zinc-800/60">
-              <span className="text-[10px] font-mono text-zinc-500">
-                Workspace: <strong className="text-zinc-800 dark:text-zinc-300">{activeRepoName || "None"}</strong>
-              </span>
-
+            <div className="flex items-center justify-end pt-2 border-t border-zinc-800/60">
               <div className="flex items-center gap-2">
                 {executing ? (
                   <button
                     onClick={handleStop}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-md transition-all active:scale-95"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 hover:bg-rose-500/25 text-rose-400 text-xs font-medium transition-all duration-150 active:scale-95"
                   >
-                    <Square size={13} className="fill-current" />
-                    <span>Cancel Pipeline</span>
+                    <Square size={12} className="fill-current" />
+                    <span>Cancel</span>
                   </button>
                 ) : (
                   <button
                     onClick={handleRun}
                     disabled={!taskQuery.trim()}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 via-cyan-600 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-30 disabled:hover:from-cyan-600 text-white text-xs font-bold shadow-lg shadow-cyan-500/20 transition-all border border-cyan-400/30 active:scale-95"
+                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-zinc-100 hover:bg-white disabled:opacity-30 text-zinc-950 text-xs font-semibold transition-all duration-150 active:scale-95"
                   >
-                    <Play size={13} className="fill-current" />
-                    <span>Execute Multi-Agent</span>
+                    <Play size={12} className="fill-current" />
+                    <span>Run Pipeline</span>
                   </button>
                 )}
               </div>
@@ -524,6 +542,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
                     key={node.id}
                     onClick={() => {
                       setSelectedNodeId(node.id);
+                      setInspectorView("stage");
                       setMobilePane("inspector");
                     }}
                     className={`w-full flex items-center justify-between gap-2 p-3 sm:p-3.5 rounded-xl border text-left transition-all ${
@@ -542,13 +561,13 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
                         <div className="text-xs font-semibold text-zinc-200 flex items-center gap-2">
                           <span>{node.name}</span>
                           {node.name.includes("self-heal") && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 font-mono">
-                              🔄 Self-Heal
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 font-mono uppercase tracking-wider">
+                              Self-Heal
                             </span>
                           )}
                           {node.name.includes("verify") && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono">
-                              🛡️ Verified
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono uppercase tracking-wider">
+                              Verified
                             </span>
                           )}
                         </div>
@@ -576,38 +595,83 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
           } w-full lg:w-1/2 flex-col h-full bg-zinc-950 overflow-hidden min-w-0`}
         >
           {/* Inspector Header */}
-          <div className="p-3.5 sm:p-4 border-b border-zinc-900 bg-zinc-900/30 flex items-center justify-between gap-2 shrink-0">
-            <div>
+          <div className="p-3.5 sm:p-4 border-b border-zinc-900 bg-zinc-900/30 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="min-w-0">
               <div className="text-xs font-bold text-zinc-100 flex items-center gap-2">
-                <Code2 size={15} className="text-cyan-400" />
-                <span>{selectedNode.name} Inspector</span>
-                <span className="text-[10px] font-mono text-zinc-500 uppercase">
-                  ({selectedNode.status})
+                {inspectorView === "report" ? (
+                  <FileText size={15} className="text-cyan-400 shrink-0" />
+                ) : (
+                  <Code2 size={15} className="text-cyan-400 shrink-0" />
+                )}
+                <span className="truncate">
+                  {inspectorView === "report" ? "Unified Pipeline Report" : `${selectedNode.name} Inspector`}
+                </span>
+                <span className="text-[10px] font-mono text-zinc-500 uppercase shrink-0">
+                  ({inspectorView === "report" ? `${rawSteps.length} Stages` : selectedNode.status})
                 </span>
               </div>
-              <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
-                {selectedNode.role}
+              <div className="text-[11px] text-zinc-500 font-mono mt-0.5 truncate">
+                {inspectorView === "report"
+                  ? "Executive summary synthesizing all completed agent stages"
+                  : selectedNode.role}
               </div>
             </div>
 
-            {selectedNode.output && (
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(selectedNode.output || "");
-                  setCodeCopied(true);
-                  setTimeout(() => setCodeCopied(false), 2000);
-                  toast({ type: "success", title: "Output Copied" });
-                }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-mono border border-zinc-800"
-              >
-                {codeCopied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                <span>{codeCopied ? "Copied" : "Copy"}</span>
-              </button>
-            )}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {rawSteps.length > 0 && (
+                <div className="flex items-center p-0.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] font-mono">
+                  <button
+                    onClick={() => setInspectorView("stage")}
+                    className={`px-2 py-1 rounded-md transition-colors ${
+                      inspectorView === "stage"
+                        ? "bg-zinc-800 text-cyan-300 font-semibold"
+                        : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    Stage
+                  </button>
+                  <button
+                    onClick={() => setInspectorView("report")}
+                    className={`px-2 py-1 rounded-md transition-colors ${
+                      inspectorView === "report"
+                        ? "bg-zinc-800 text-cyan-300 font-semibold"
+                        : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    Full Report
+                  </button>
+                </div>
+              )}
+
+              {activeContent && (
+                <>
+                  <button
+                    onClick={handleDownloadReport}
+                    className="flex items-center gap-1 px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-mono border border-zinc-800"
+                    title="Export Markdown report"
+                  >
+                    <Download size={12} className="text-cyan-400" />
+                    <span className="hidden sm:inline">.md</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(activeContent || "");
+                      setCodeCopied(true);
+                      setTimeout(() => setCodeCopied(false), 2000);
+                      toast({ type: "success", title: "Output Copied" });
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-mono border border-zinc-800"
+                  >
+                    {codeCopied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                    <span>{codeCopied ? "Copied" : "Copy"}</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           {/* Tools Used Badge Bar */}
-          {selectedNode.tools && selectedNode.tools.length > 0 && (
+          {inspectorView === "stage" && selectedNode.tools && selectedNode.tools.length > 0 && (
             <div className="px-3.5 sm:px-4 py-2 border-b border-zinc-900/80 bg-zinc-950/80 flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs font-mono">
               <span className="text-[10px] text-zinc-500 uppercase tracking-wider flex items-center gap-1">
                 <Wrench size={11} /> Tools Dispatched:
@@ -625,10 +689,16 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
 
           {/* Inspector Content */}
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 font-mono text-xs leading-relaxed text-zinc-300">
-            {selectedNode.output ? (
+            {activeContent ? (
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
+                  hr() {
+                    return <hr className="my-6 border-zinc-800/80" />;
+                  },
+                  strong({ children }) {
+                    return <strong className="font-semibold text-zinc-100">{children}</strong>;
+                  },
                   h1({ children }) {
                     return (
                       <h1 className="text-base font-bold text-zinc-100 mt-5 mb-2.5 pb-1.5 border-b border-zinc-800 flex items-center gap-2 tracking-tight">
@@ -784,7 +854,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
                   },
                 }}
               >
-                {selectedNode.output}
+                {activeContent}
               </ReactMarkdown>
             ) : selectedNode.status === "running" ? (
               <div className="flex flex-col items-center justify-center h-48 text-zinc-500 gap-3">

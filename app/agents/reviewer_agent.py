@@ -30,18 +30,19 @@ Previous Agent Implementation:
 Review Objective:
 {instruction}
 
-Structure your review using these exact markdown sections:
-### 🔍 Architectural & Design Quality
-- Analysis of patterns, modularity, separation of concerns.
+Structure your review strictly using these clean Markdown headings (no emojis, no conversational filler):
 
-### ⚡ Performance & Efficiency
-- Time/space complexity, resource bottlenecks, asynchronous optimization.
+## Architectural & Design Quality
+- Concise analysis of modularity, separation of concerns, and maintainability.
 
-### 🛡️ Security & Robustness
-- Input validation, vulnerability risks, error handling resilience.
+## Performance & Reliability
+- Time/space complexity, potential bottlenecks, and edge-case resilience.
 
-### 💡 Concrete Recommendations
-- Specific actionable refactoring improvements.
+## Security & Robustness
+- Input validation, injection risks, and error handling checks.
+
+## Concrete Recommendations
+- Numbered, actionable improvements ready to apply.
 """
 
     output = get_llm_response(prompt) or "Review completed (upstream LLM returned empty summary)."

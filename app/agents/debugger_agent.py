@@ -37,16 +37,16 @@ Codebase Context:
 Debugging Objective:
 {instruction}
 
-Structure your debugging report with these exact markdown sections:
-### 🐛 Root Cause Analysis
-- Exact breakdown of why the bug, runtime error, or bottleneck occurs.
+Structure your debugging report strictly using these clean Markdown headings (no emojis, no conversational filler):
 
-### ⚠️ Edge Cases & Failure Modes
-- Potential unhandled exceptions, race conditions, or null-pointer edge cases.
+## Root Cause Analysis
+- Exact technical explanation of why the bug, runtime error, or bottleneck occurs.
 
-### 🔧 Production-Ready Verified Fix
-- Complete, self-contained, drop-in replacement code block in ```python.
-- Explaining key changes made to guarantee correctness.
+## Edge Cases & Failure Modes
+- Potential unhandled exceptions, race conditions, or boundary conditions.
+
+## Verified Production Fix
+- Complete, self-contained, drop-in code block in ```python with concise summary of key fixes.
 """
     output = get_llm_response(prompt) or "Debugger completed analysis (no additional patches suggested)."
     return AgentOutput(

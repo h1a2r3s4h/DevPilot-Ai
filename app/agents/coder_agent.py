@@ -27,11 +27,11 @@ Engineering Task:
 {instruction}
 
 Rules for Professional Output:
-1. Provide a concise technical overview and architectural rationale.
-2. Where multi-step workflows or architecture are involved, ALWAYS include a Mermaid flowchart inside ```mermaid ... ```.
-3. ALWAYS include complete, production-ready, clean Python code inside ```python ``` blocks with strict type hints and docstrings.
-4. Organize into clear Markdown headings (## Architectural Design, ## Implementation, ## Verification & Edge Cases).
-5. Reference exact target files and module dependencies.
+1. Start directly with `## Overview` — NO conversational preambles or filler.
+2. Provide clean, production-ready, typed Python code inside ```python ``` blocks with concise docstrings.
+3. Organize clearly into: `## Overview`, `## Implementation`, and `## Verification & Edge Cases`.
+4. Include a ```mermaid ... ``` diagram ONLY when multi-step system architecture is directly requested.
+5. Reference exact repository file paths when modifying existing codebase modules.
 """
         native_output, native_tools_used = run_llm_with_tools(
             tool_prompt, allowed_tools=valid_tools
@@ -62,11 +62,11 @@ Engineering Task:
 {instruction}
 
 Rules for Professional Output:
-1. Provide a concise technical overview and architectural rationale.
-2. Where multi-step workflows or architecture are involved, ALWAYS include a Mermaid flowchart inside ```mermaid ... ```.
-3. ALWAYS include complete, production-ready, clean Python code inside ```python ``` blocks with strict type hints and docstrings.
-4. Organize into clear Markdown headings (## Architectural Design, ## Implementation, ## Verification & Edge Cases).
-5. Reference exact target files and module dependencies.
+1. Start directly with `## Overview` — NO conversational preambles or filler.
+2. Provide clean, production-ready, typed Python code inside ```python ``` blocks with concise docstrings.
+3. Organize clearly into: `## Overview`, `## Implementation`, and `## Verification & Edge Cases`.
+4. Include a ```mermaid ... ``` diagram ONLY when multi-step system architecture is directly requested.
+5. Reference exact repository file paths when modifying existing codebase modules.
 
 Technical Response:
 """
