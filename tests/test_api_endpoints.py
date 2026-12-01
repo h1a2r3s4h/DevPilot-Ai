@@ -99,3 +99,94 @@ def test_multi_model_stream_request_schema():
     req = StreamRequest(prompt="test", model="deepseek/deepseek-r1:free")
     assert req.model == "deepseek/deepseek-r1:free"
     assert req.prompt == "test"
+
+
+def test_security_path_traversal_blocked():
+    """Verify diff/file endpoints confine reads & writes strictly to authorized workspaces."""
+    import os
+    from fastapi import HTTPException
+    from app.core.security import resolve_safe_workspace_path
+
+    for bad_path in ["../../etc/passwd", "/etc/passwd", ".env", ".git/config"]:
+        blocked = False
+        try:
+            resolve_safe_workspace_path(bad_path)
+        except HTTPException as exc:
+            assert exc.status_code == 403
+            blocked = True
+        assert blocked, f"Expected 403 Forbidden for dangerous path: {bad_path}"
+
+    safe_resolved = resolve_safe_workspace_path("app/main.py")
+    assert safe_resolved.endswith(os.path.join("app", "main.py"))
+    assert os.path.exists(safe_resolved)
+
+
+def test_security_api_key_middleware():
+    """Verify optional API key access control enforces Bearer/X-API-Key when configured."""
+    import os
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    prev_key = os.environ.get("DEVPILOT_API_KEY")
+    try:
+        # 1. When DEVPILOT_API_KEY is unset, local dev requests pass cleanly
+        os.environ.pop("DEVPILOT_API_KEY", None)
+        res_open = client.get("/api/observability/overview")
+        assert res_open.status_code == 200
+
+        # 2. When DEVPILOT_API_KEY is configured, protected routes require valid token
+        os.environ["DEVPILOT_API_KEY"] = "secret-devpilot-key-123"
+        res_unauth = client.get("/api/observability/overview")
+        assert res_unauth.status_code == 401
+
+        res_wrong = client.get("/api/observability/overview", headers={"X-API-Key": "wrong-key"})
+        assert res_wrong.status_code == 401
+
+        res_header = client.get(
+            "/api/observability/overview",
+            headers={"X-API-Key": "secret-devpilot-key-123"},
+        )
+        assert res_header.status_code == 200
+
+        res_bearer = client.get(
+            "/api/observability/overview",
+            headers={"Authorization": "Bearer secret-devpilot-key-123"},
+        )
+        assert res_bearer.status_code == 200
+
+        # Health check remains public
+        res_health = client.get("/api/observability/health")
+        assert res_health.status_code == 200
+    finally:
+        if prev_key is None:
+            os.environ.pop("DEVPILOT_API_KEY", None)
+        else:
+            os.environ["DEVPILOT_API_KEY"] = prev_key
+
+
+def test_token_budget_truncation():
+    """Verify context window token estimation and safe budget truncation."""
+    from app.services.llm_provider import estimate_token_count, truncate_to_token_budget
+
+    sample = "def hello():\n    return 'world'\n" * 200
+    assert estimate_token_count(sample) > 100
+    truncated = truncate_to_token_budget(sample, max_tokens=50)
+    assert "[truncated to fit context token budget]" in truncated
+    assert len(truncated) < len(sample)
+
+
+def test_native_tool_registry_and_agent_eval():
+    """Verify OpenAI function-calling schema export and deterministic ReAct tool loop."""
+    from tests.eval_agent import run_offline_agent_eval
+
+    eval_summary = run_offline_agent_eval()
+    assert eval_summary["native_tool_loop"] == "PASS"
+    assert eval_summary["schema_count"] >= 4
+
+
+if __name__ == "__main__":
+    test_fns = [obj for name, obj in globals().items() if name.startswith("test_") and callable(obj)]
+    for fn in test_fns:
+        fn()
+    print(f"All {len(test_fns)} tests passed!")

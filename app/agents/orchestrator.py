@@ -112,7 +112,7 @@ def run_multi_agent_system(user_query: str) -> dict:
         )
 
         # 1. Dispatch to Debugger to find root cause and generate fixed code
-        debugger_fix = run_debugger(heal_prompt, ["codebase_search"], previous_output=last_result.output)
+        debugger_fix = run_debugger(heal_prompt, ["rag_search"], previous_output=last_result.output)
         debugger_fix.agent = f"debugger (self-heal #{heal_count})"
         results.append(debugger_fix)
 

@@ -6,6 +6,8 @@ from app.tools.base_tool import BaseTool
 class WebSearchTool(BaseTool):
     name = "web_search"
     description = "Search the live web for external Python, framework, or library documentation when local codebase context is insufficient."
+    arg_name = "query"
+    arg_description = "Concise technical web search query."
 
     def run(self, query: str) -> str:
         query = query.strip()

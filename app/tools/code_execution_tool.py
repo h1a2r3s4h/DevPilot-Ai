@@ -4,6 +4,8 @@ from app.tasks.execution_tasks import execute_code_task
 class CodeExecutionTool(BaseTool):
     name = "code_executor"
     description = "Execute Python code and return real output. Use to verify, test, or run generated code."
+    arg_name = "code"
+    arg_description = "Raw executable Python source code snippet to run in the isolated sandbox."
 
     def run(self, code: str) -> str:
         try:

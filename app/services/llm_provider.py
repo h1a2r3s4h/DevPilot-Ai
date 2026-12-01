@@ -150,5 +150,132 @@ def stream_llm_response(prompt: str, model: str | None = None):
         yield f"\n❌ API Error: {e}\n"
 
 
+def estimate_token_count(text: str) -> int:
+    """Fast deterministic token approximation (~4 chars per token for code/English)."""
+    if not text:
+        return 0
+    return max(1, (len(text) + 3) // 4)
+
+
+def truncate_to_token_budget(text: str, max_tokens: int = 6000) -> str:
+    """Truncate prompt or retrieved context safely to stay within context-window token budgets."""
+    if not text or max_tokens <= 0:
+        return ""
+    if estimate_token_count(text) <= max_tokens:
+        return text
+    max_chars = max_tokens * 4
+    return text[:max_chars].rstrip() + "\n\n...[truncated to fit context token budget]"
+
+
+@traceable(name="LLM Native Tool Calling")
+def run_llm_with_tools(
+    prompt: str,
+    allowed_tools: list[str] | None = None,
+    model: str | None = None,
+    max_iterations: int = 4,
+    llm_client=None,
+) -> tuple[str | None, list[str]]:
+    """Execute an OpenAI-native function-calling ReAct loop against registered DevPilot tools.
+
+    Returns (final_content, tools_executed). Returns (None, tools_executed) if upstream
+    provider rejects native tool calling so callers can safely fall back.
+    """
+    from app.tools.tool_registry import tool_registry
+
+    active_client = llm_client or client
+    chosen_model = model or "openrouter/free"
+    tool_schemas = tool_registry.to_openai_tools(allowed_tools)
+    executed_tools: list[str] = []
+
+    if not tool_schemas:
+        return get_llm_response(prompt, model=chosen_model), executed_tools
+
+    messages: list[dict] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": truncate_to_token_budget(prompt, max_tokens=8000)},
+    ]
+
+    for _ in range(max_iterations):
+        start = time.time()
+        try:
+            response = active_client.chat.completions.create(
+                model=chosen_model,
+                max_tokens=4096,
+                messages=messages,
+                tools=tool_schemas,
+                tool_choice="auto",
+                temperature=0.2,
+            )
+            duration_ms = (time.time() - start) * 1000
+            msg = response.choices[0].message
+            tool_calls = getattr(msg, "tool_calls", None) or []
+
+            metrics_tracker.record_llm_call(
+                tokens_estimated=estimate_token_count(str(messages)) + 150,
+                is_error=False,
+            )
+
+            if not tool_calls:
+                return getattr(msg, "content", None), executed_tools
+
+            assistant_msg = {
+                "role": "assistant",
+                "content": getattr(msg, "content", None) or "",
+                "tool_calls": [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.function.name,
+                            "arguments": tc.function.arguments,
+                        },
+                    }
+                    for tc in tool_calls
+                ],
+            }
+            messages.append(assistant_msg)
+
+            for tc in tool_calls:
+                fn_name = tc.function.name
+                fn_args = tc.function.arguments
+                tool_start = time.time()
+                tool_output = tool_registry.execute_tool_call(fn_name, fn_args)
+                tool_ms = (time.time() - tool_start) * 1000
+
+                if fn_name not in executed_tools:
+                    executed_tools.append(fn_name)
+
+                trace_tracker.record_span(
+                    name=f"Tool Call ({fn_name})",
+                    span_type="AGENT",
+                    duration_ms=tool_ms,
+                    status="SUCCESS",
+                    metadata={"tool": fn_name, "args_preview": str(fn_args)[:120]},
+                )
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "content": truncate_to_token_budget(tool_output, max_tokens=3000),
+                    }
+                )
+        except Exception as e:
+            duration_ms = (time.time() - start) * 1000
+            metrics_tracker.record_llm_call(tokens_estimated=150, is_error=True)
+            log_tracker.add_event(
+                level="WARN",
+                component="LLM",
+                message=f"Native tool calling fallback triggered ({chosen_model}): {e}",
+                details={"model": chosen_model, "error": str(e)},
+            )
+            return None, executed_tools
+
+    # Exhausted max tool-call iterations; ask LLM for final synthesis without further tool calls
+    return get_llm_response(
+        f"{prompt}\n\nExecuted Tools: {executed_tools}\nSynthesize final answer cleanly.",
+        model=chosen_model,
+    ), executed_tools
+
+
 
 

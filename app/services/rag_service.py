@@ -3,6 +3,7 @@ from langsmith import traceable
 
 from app.rag.hybrid_retriever import HybridRetriever
 from app.rag.reranker import Reranker
+from app.services.llm_provider import truncate_to_token_budget
 from app.core.observability import metrics_tracker, log_tracker, trace_tracker
 
 import re
@@ -47,9 +48,9 @@ def query_rag(query: str) -> str:
     # Step 2: Rerank the 20 candidates using a Cross-Encoder AI model to get the top 8 most accurate snippets
     texts = reranker.rerank(query, texts, top_k=8)
     
-    # Step 3: Format the top 8 snippets nicely into Markdown
+    # Step 3: Format the top 8 snippets into Markdown & enforce context-window token budget
     clean_docs = [clean_chunk(doc) for doc in texts]
-    context = "\n\n---\n\n".join(clean_docs)
+    context = truncate_to_token_budget("\n\n---\n\n".join(clean_docs), max_tokens=4500)
     
     # Calculate execution time in milliseconds
     duration_ms = (time.time() - start) * 1000

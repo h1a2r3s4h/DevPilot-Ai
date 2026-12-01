@@ -2,6 +2,8 @@ import os
 import difflib
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+from app.core.guardrails import guardrails
+from app.core.security import resolve_safe_workspace_path
 
 router = APIRouter(prefix="/api/diff", tags=["Diff"])
 
@@ -29,7 +31,7 @@ def generate_unified_diff(original_text: str, new_text: str, filename: str) -> s
 @router.post("/preview")
 def preview_diff(request: DiffPreviewRequest):
     """Generate git-style unified diff between existing file and proposed content."""
-    abs_path = os.path.abspath(request.file_path)
+    abs_path = resolve_safe_workspace_path(request.file_path)
     
     original_content = ""
     if os.path.exists(abs_path) and os.path.isfile(abs_path):
@@ -53,7 +55,7 @@ def preview_diff(request: DiffPreviewRequest):
 @router.post("/apply")
 def apply_diff(request: ApplyDiffRequest):
     """Apply proposed content directly to local workspace file."""
-    abs_path = os.path.abspath(request.file_path)
+    abs_path = resolve_safe_workspace_path(request.file_path)
     
     try:
         # Create parent directories if needed
@@ -78,21 +80,14 @@ def apply_diff(request: ApplyDiffRequest):
 @router.get("/file-content")
 def get_file_content(file_path: str):
     """Retrieve full content of a workspace file for the File Peek Drawer."""
-    clean_path = file_path.strip().lstrip("/")
-    abs_path = os.path.abspath(clean_path)
-    
-    if not os.path.exists(abs_path):
-        project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        candidate = os.path.join(project_root, clean_path)
-        if os.path.exists(candidate):
-            abs_path = candidate
+    abs_path = resolve_safe_workspace_path(file_path)
 
     if not os.path.exists(abs_path) or not os.path.isfile(abs_path):
         raise HTTPException(status_code=404, detail=f"File not found: {file_path}")
 
     try:
         with open(abs_path, "r", encoding="utf-8", errors="replace") as f:
-            content = f.read()
+            content = guardrails.redact_secrets(f.read())
         
         lines_count = len(content.splitlines())
         filename = os.path.basename(abs_path)

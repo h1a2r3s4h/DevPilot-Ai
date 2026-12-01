@@ -12,9 +12,9 @@ class PlanStep(BaseModel):
         ..., 
         description="The agent assigned to this step: 'coder', 'reviewer', 'debugger', or 'executor'."
     )
-    tools: List[Literal["rag_search", "code_executor", "terminal_command"]] = Field(
+    tools: List[Literal["rag_search", "code_executor", "web_search", "memory_search"]] = Field(
         default_factory=list,
-        description="The tools available for this step. Options: 'rag_search', 'code_executor', 'terminal_command'."
+        description="The tools available for this step. Options: 'rag_search', 'code_executor', 'web_search', 'memory_search'."
     )
     instruction: str = Field(
         ...,
@@ -74,7 +74,44 @@ Routing Rules:
 5. For repository questions:
    always use rag_search
 
-6. Every plan MUST end with executor
+6. For external library/framework docs:
+   include web_search
+
+7. Every plan MUST end with executor
+
+Few-Shot Examples:
+
+Example 1:
+User Request: "How does hybrid search combine BM25 and FAISS in this repo?"
+Plan:
+{{
+  "steps": [
+    {{"agent": "coder", "tools": ["rag_search"], "instruction": "Locate HybridRetriever and inspect RRF scoring logic in app/rag/hybrid_retriever.py"}},
+    {{"agent": "executor", "tools": [], "instruction": "Summarize how BM25 and FAISS scores are merged via Reciprocal Rank Fusion."}}
+  ]
+}}
+
+Example 2:
+User Request: "Find potential bugs or security issues in diff_route.py and propose a fix."
+Plan:
+{{
+  "steps": [
+    {{"agent": "coder", "tools": ["rag_search"], "instruction": "Retrieve app/routes/diff_route.py implementation"}},
+    {{"agent": "debugger", "tools": ["rag_search"], "instruction": "Audit diff_route.py for path traversal, secrets exposure, and error handling edge cases"}},
+    {{"agent": "executor", "tools": ["code_executor"], "instruction": "Run verification snippet on path safety logic and present final verified fix."}}
+  ]
+}}
+
+Example 3:
+User Request: "Write a rate-limited FastAPI middleware using latest slowapi docs and test it."
+Plan:
+{{
+  "steps": [
+    {{"agent": "coder", "tools": ["rag_search", "web_search"], "instruction": "Check existing limiter setup and latest slowapi best practices, then write middleware."}},
+    {{"agent": "reviewer", "tools": [], "instruction": "Review code quality, error handling, and async safety."}},
+    {{"agent": "executor", "tools": ["code_executor"], "instruction": "Execute smoke test in isolated Docker sandbox and deliver verified result."}}
+  ]
+}}
 
 User Request:
 "{user_query}"

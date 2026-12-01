@@ -43,13 +43,15 @@ Most AI coding assistants only generate text. If there is a syntax error or a br
 ## ✨ Key Features (To The Point)
 
 * 🔄 **Closed-Loop Self-Healing**: Automatically catches runtime errors, writes a fix, and verifies code in a sandbox (up to 2 auto-repair iterations).
-* 🧠 **Hybrid Code RAG**: Combines keyword search (BM25) and semantic vector search (FAISS) without slicing functions or classes in half.
-* ⚡ **1-Click Model Switcher**: Hot-swap between **DeepSeek R1**, **Llama 3.3 70B**, **Gemini 2.0 Flash**, and **Qwen 2.5 Coder** directly from the UI header.
-* 🛡️ **Enterprise Security**:
-  * Blocks destructive terminal commands (`rm -rf`, disk wipes, fork bombs).
-  * Intercepts prompt injection and jailbreak attempts.
-  * Masks sensitive API keys and secrets in real-time (`[REDACTED_SECRET]`).
-  * Runs code in a zero-network container (`--network none`) with strict CPU/memory limits.
+* 🛠️ **Native Function Calling & Few-Shot Planning**: OpenAI-compatible `tools` schema execution (`rag_search`, `code_executor`, `web_search`, `memory_search`), MCP server support, and few-shot structured planning via `instructor`.
+* 🌿 **1-Click Git Branch & PR Automation**: Isolate changes onto a dedicated branch, auto-draft conventional commits/PR markdown, and launch GitHub PRs directly from the UI.
+* 🧠 **Hybrid Code RAG + Token Budgets**: Combines BM25 keyword search and FAISS semantic vectors with Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, and context-window token budgeting.
+* 🎙️ **Voice-to-Code Input & Multi-Model Switcher**: Native Speech-to-Text input plus hot-swapping across OpenRouter models (**DeepSeek**, **Llama 3.3**, **Gemini**, **Qwen**) from the header.
+* 🛡️ **Enterprise Security & Access Control**:
+  * Blocks destructive terminal commands (`rm -rf`, disk wipes, fork bombs) and prompt injection/jailbreak attempts.
+  * Strict workspace path-confinement against directory traversal (`../`) and secret file exposure (`.env`, `.git`).
+  * Optional API Key authentication (`DEVPILOT_API_KEY`) and CORS origin controls (`ALLOWED_ORIGINS`).
+  * Real-time credential redaction (`[REDACTED_SECRET]`) and air-gapped Docker execution (`--network none`, CPU/RAM limits).
 * 🎨 **Obsidian Dark UI & Touch Gestures**:
   * **2-finger pinch-to-zoom (35% to 400%)** and **1-finger pan** on architecture diagrams (works on mobile, tablets, and Mac trackpads).
   * **Rock-solid streaming**: Screen text stays static without jitter or shaking while AI streams.
@@ -119,6 +121,10 @@ OPENROUTER_API_KEY=sk-or-v1-xxxxxxxxxxxxxxxx
 # Optional: Cache & Task Queue (Defaults to local)
 REDIS_URL=redis://localhost:6379/0
 
+# Optional: API Access Control & CORS (Leave DEVPILOT_API_KEY empty for open local dev)
+DEVPILOT_API_KEY=
+ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000
+
 # Optional: Observability
 LANGSMITH_TRACING=false
 LANGSMITH_API_KEY=
@@ -127,18 +133,24 @@ LANGSMITH_PROJECT=devpilot-ai
 
 ---
 
-## 🧪 Testing
+## 🧪 Testing & Evaluations
 
-Run all backend security, diff, and self-healing tests:
+Run all backend security, access control, tool-calling, and self-healing tests:
 
 ```bash
-PYTHONPATH=. ./venv/bin/python -c "
-import tests.test_api_endpoints as t
-funcs = [getattr(t, f) for f in dir(t) if f.startswith('test_')]
-for fn in funcs:
-    fn()
-print(f'All {len(funcs)} tests passed!')
-"
+PYTHONPATH=. ./venv/bin/python tests/test_api_endpoints.py
+```
+
+Run automated Agent Trajectory & Native Function-Calling Evaluation (add `--live` for LLM-as-a-judge runs):
+
+```bash
+PYTHONPATH=. ./venv/bin/python tests/eval_agent.py
+```
+
+Run RAG Retrieval Evaluation (MRR & Hit@K):
+
+```bash
+PYTHONPATH=. ./venv/bin/python tests/eval_rag.py
 ```
 
 Build the frontend to verify zero errors:
@@ -156,8 +168,11 @@ cd ui && npm run build
 | `POST` | `/agent/run/stream` | Runs multi-agent team with self-healing feedback |
 | `POST` | `/upload-repo` | Indexes a local folder using AST code chunking |
 | `POST` | `/upload-github` | Clones and indexes a public GitHub repository |
-| `POST` | `/diff/preview` | Generates a unified git diff for suggested code |
-| `POST` | `/diff/apply` | Applies the validated diff directly to files |
+| `POST` | `/api/diff/preview` | Generates a unified git diff (path-confined) |
+| `POST` | `/api/diff/apply` | Applies validated diff safely to workspace files |
+| `GET` | `/api/git/status` | Inspects active git branch, dirty state, and GitHub remote |
+| `POST` | `/api/git/draft-pr` | Synthesizes conventional commit & PR description via LLM |
+| `POST` | `/api/git/create-pr` | Opens 1-click GitHub PR compare URL or submits via API |
 | `GET` | `/api/observability/overview` | Live metrics, latency, and system health status |
 
 ---

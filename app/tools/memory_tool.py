@@ -6,6 +6,8 @@ memory_service = MemoryService()
 class MemoryTool(BaseTool):
     name = "memory_search"
     description = "Retrieve relevant past interactions from long-term memory"
+    arg_name = "query"
+    arg_description = "Topic or question to recall from long-term interaction memory."
 
     def run(self, query: str) -> str:
         results = memory_service.long_term.search(query, k=3)

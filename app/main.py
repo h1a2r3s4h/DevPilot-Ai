@@ -47,7 +47,9 @@ from app.routes.diff_route import router as diff_router
 from app.routes.git_route import router as git_router
 from app.routes.observability_route import router as observability_router
 from app.core.telemetry_middleware import TelemetryMiddleware
+from app.core.security import ApiKeyAuthMiddleware
 from app.core.observability import log_tracker
+from app.config.settings import settings
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.limiter import limiter
 from dotenv import load_dotenv
@@ -73,11 +75,16 @@ app = FastAPI(title="DevPilot AI Gateway", lifespan=lifespan)
 # 1. Telemetry Middleware: Logs incoming HTTP requests and response times for observability
 app.add_middleware(TelemetryMiddleware)
 
-# 2. CORS Middleware: Allows frontend web apps (like React/Next.js) running on different ports to call this backend
+# 2. Access Control Middleware: Enforces X-API-Key / Bearer auth when DEVPILOT_API_KEY is configured
+app.add_middleware(ApiKeyAuthMiddleware)
+
+# 3. CORS Middleware: Restricts origins via ALLOWED_ORIGINS (comma-separated in settings/.env)
+_raw_origins = (os.getenv("ALLOWED_ORIGINS") or settings.ALLOWED_ORIGINS or "*").strip()
+_allowed_origins = ["*"] if _raw_origins == "*" else [o.strip() for o in _raw_origins.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows requests from any web page (ideal for local dev)
-    allow_credentials=True,
+    allow_origins=_allowed_origins,
+    allow_credentials=_allowed_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
