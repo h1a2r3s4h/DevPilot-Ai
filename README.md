@@ -42,7 +42,7 @@ Most AI coding assistants only generate text. If there is a syntax error or a br
 
 ## ✨ Key Features (To The Point)
 
-* 🔄 **Closed-Loop Self-Healing**: Automatically catches runtime errors, writes a fix, and verifies code in a sandbox (up to 2 auto-repair iterations).
+* 🔄 **LangGraph Closed-Loop Self-Healing**: Orchestrated via a compiled **LangGraph `StateGraph`** with typed `DevPilotGraphState` and conditional repair edges that automatically diagnose runtime errors and re-verify code in a sandbox (up to 2 auto-repair iterations).
 * 🛠️ **Native Function Calling & Few-Shot Planning**: OpenAI-compatible `tools` schema execution (`rag_search`, `code_executor`, `web_search`, `memory_search`), MCP server support, and few-shot structured planning via `instructor`.
 * 🌿 **1-Click Git Branch & PR Automation**: Isolate changes onto a dedicated branch, auto-draft conventional commits/PR markdown, and launch GitHub PRs directly from the UI.
 * 🧠 **Hybrid Code RAG + Token Budgets**: Combines BM25 keyword search and FAISS semantic vectors with Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, and context-window token budgeting.

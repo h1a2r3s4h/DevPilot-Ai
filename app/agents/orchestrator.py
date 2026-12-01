@@ -1,4 +1,6 @@
-from typing import List
+from typing import Any, Dict, List, TypedDict
+
+from langgraph.graph import END, START, StateGraph
 
 from app.agents.planner_agent import plan_task
 from app.agents.coder_agent import run_coder
@@ -17,117 +19,190 @@ AGENT_MAP = {
 }
 
 
-def run_multi_agent_system(user_query: str) -> dict:
-    """Orchestrates dynamic multi-agent execution pipeline.
-    
-    1. Planner Agent builds structured PlanStep sequence via Instructor / Pydantic.
-    2. Sequentially executes agents, passing prior agent outputs as context.
-    3. Handles and isolates agent-level exceptions without halting pipeline.
-    4. Aggregates results into a unified structured audit response.
-    """
-    plan = plan_task(user_query)
-    steps = plan.get("steps", [])
+class DevPilotGraphState(TypedDict):
+    """Typed state flowing across nodes in the LangGraph multi-agent workflow."""
 
-    results: List[AgentOutput] = []
+    user_query: str
+    steps: List[Dict[str, Any]]
+    current_step_idx: int
+    previous_output: str
+    results: List[Dict[str, Any]]
+    heal_count: int
+    max_self_heal_iterations: int
 
-    # Record Planner output as first step in audit trail
-    planner_summary = f"Architected execution plan with {len(steps)} steps:\n" + "\n".join([
-        f"{i+1}. Agent: `{s.get('agent', 'coder')}` | Tools: {s.get('tools', [])} | Task: {s.get('instruction', '')}"
-        for i, s in enumerate(steps)
-    ])
-    results.append(
-        AgentOutput(
-            agent="planner",
-            status="success",
-            output=planner_summary,
-            tools_used=["planner_schema"],
-            next_agent=steps[0].get("agent", "coder") if steps else None,
-            confidence=1.0
-        )
+
+def _is_failure_output(last_result: Dict[str, Any] | None) -> bool:
+    if not last_result:
+        return False
+    output_text = str(last_result.get("output", ""))
+    return (
+        last_result.get("status") == "error"
+        or "❌ Error" in output_text
+        or "Traceback (most recent call last)" in output_text
+        or "SyntaxError" in output_text
+        or "ModuleNotFoundError" in output_text
     )
 
-    previous_output = ""
 
-    for idx, step in enumerate(steps):
-        agent_name = step.get("agent", "coder")
-        tools = step.get("tools", [])
-        instruction = step.get("instruction", user_query)
+def planner_node(state: DevPilotGraphState) -> Dict[str, Any]:
+    """Generate structured ExecutionPlan via Instructor and initialize audit trail."""
+    plan = plan_task(state["user_query"])
+    steps = plan.get("steps", [])
 
-        agent_fn = AGENT_MAP.get(agent_name)
-        if not agent_fn:
-            continue
+    planner_summary = f"Architected execution plan with {len(steps)} steps:\n" + "\n".join(
+        [
+            f"{i+1}. Agent: `{s.get('agent', 'coder')}` | Tools: {s.get('tools', [])} | Task: {s.get('instruction', '')}"
+            for i, s in enumerate(steps)
+        ]
+    )
+    planner_output = AgentOutput(
+        agent="planner",
+        status="success",
+        output=planner_summary,
+        tools_used=["planner_schema"],
+        next_agent=steps[0].get("agent", "coder") if steps else None,
+        confidence=1.0,
+    ).model_dump()
 
-        try:
-            # First agent (coder) initiates; subsequent agents consume previous outputs
-            if agent_name == "coder":
-                result = agent_fn(instruction, tools)
-            else:
-                result = agent_fn(instruction, tools, previous_output)
+    return {
+        "steps": steps,
+        "current_step_idx": 0,
+        "results": state["results"] + [planner_output],
+    }
 
-            previous_output = result.output
-            results.append(result)
 
-        except Exception as e:
-            # Graceful error isolation: record failure state without crashing orchestrator
-            results.append(
-                AgentOutput(
-                    agent=agent_name,
-                    status="error",
-                    output=str(e),
-                    tools_used=tools,
-                    next_agent=None,
-                )
-            )
+def dispatch_step_node(state: DevPilotGraphState) -> Dict[str, Any]:
+    """Execute the next planned agent node and append structured output."""
+    idx = state["current_step_idx"]
+    step = state["steps"][idx]
+    agent_name = step.get("agent", "coder")
+    tools = step.get("tools", [])
+    instruction = step.get("instruction", state["user_query"])
 
-    # -------------------------------------------------------------
-    # 🔄 Autonomous Self-Healing Feedback Loop
-    # If the executor fails or catches a runtime error/traceback,
-    # trigger closed-loop self-correction between Debugger & Executor
-    # -------------------------------------------------------------
-    max_self_heal_iterations = 2
-    heal_count = 0
+    agent_fn = AGENT_MAP.get(agent_name)
+    if not agent_fn:
+        return {"current_step_idx": idx + 1}
 
-    while heal_count < max_self_heal_iterations:
-        last_result = results[-1] if results else None
-        if not last_result:
-            break
+    previous_output = state["previous_output"]
+    try:
+        if agent_name == "coder":
+            result = agent_fn(instruction, tools)
+        else:
+            result = agent_fn(instruction, tools, previous_output)
+        result_dict = result.model_dump()
+        next_prev = result.output or previous_output
+    except Exception as exc:
+        result_dict = AgentOutput(
+            agent=agent_name,
+            status="error",
+            output=str(exc),
+            tools_used=tools,
+            next_agent=None,
+        ).model_dump()
+        next_prev = previous_output
 
-        is_failure = (
-            last_result.status == "error"
-            or "❌ Error" in last_result.output
-            or "Traceback (most recent call last)" in last_result.output
-            or "SyntaxError" in last_result.output
-            or "ModuleNotFoundError" in last_result.output
-        )
+    return {
+        "current_step_idx": idx + 1,
+        "previous_output": next_prev,
+        "results": state["results"] + [result_dict],
+    }
 
-        if not is_failure:
-            break
 
-        heal_count += 1
-        heal_prompt = (
-            f"AUTONOMOUS REPAIR CYCLE #{heal_count}:\n"
-            f"Execution failed with the following traceback/error:\n{last_result.output}\n\n"
-            f"Original task: {user_query}\n"
-            f"Diagnose the root cause, fix syntax or missing dependencies, and provide clean, working, verified Python code."
-        )
+def self_heal_node(state: DevPilotGraphState) -> Dict[str, Any]:
+    """Autonomous closed-loop repair: Debugger diagnoses failure, Executor re-verifies."""
+    next_heal = state["heal_count"] + 1
+    last_result = state["results"][-1] if state["results"] else {}
+    last_output = str(last_result.get("output", ""))
 
-        # 1. Dispatch to Debugger to find root cause and generate fixed code
-        debugger_fix = run_debugger(heal_prompt, ["rag_search"], previous_output=last_result.output)
-        debugger_fix.agent = f"debugger (self-heal #{heal_count})"
-        results.append(debugger_fix)
+    heal_prompt = (
+        f"AUTONOMOUS REPAIR CYCLE #{next_heal}:\n"
+        f"Execution failed with the following traceback/error:\n{last_output}\n\n"
+        f"Original task: {state['user_query']}\n"
+        f"Diagnose the root cause, fix syntax or missing dependencies, and provide clean, working, verified Python code."
+    )
 
-        # 2. Re-dispatch to Executor to verify if the fix runs cleanly
-        retest_executor = run_executor(heal_prompt, ["code_executor"], previous_output=debugger_fix.output)
-        retest_executor.agent = f"executor (verify #{heal_count})"
-        results.append(retest_executor)
+    debugger_fn = AGENT_MAP.get("debugger", run_debugger)
+    executor_fn = AGENT_MAP.get("executor", run_executor)
+
+    debugger_fix = debugger_fn(heal_prompt, ["rag_search"], previous_output=last_output)
+    debugger_fix.agent = f"debugger (self-heal #{next_heal})"
+
+    retest_executor = executor_fn(heal_prompt, ["code_executor"], previous_output=debugger_fix.output)
+    retest_executor.agent = f"executor (verify #{next_heal})"
+
+    return {
+        "heal_count": next_heal,
+        "previous_output": retest_executor.output,
+        "results": state["results"] + [debugger_fix.model_dump(), retest_executor.model_dump()],
+    }
+
+
+def route_after_plan(state: DevPilotGraphState) -> str:
+    return "dispatch_step" if state["steps"] else END
+
+
+def route_after_step(state: DevPilotGraphState) -> str:
+    if state["current_step_idx"] < len(state["steps"]):
+        return "dispatch_step"
+    last_result = state["results"][-1] if state["results"] else None
+    if _is_failure_output(last_result) and state["heal_count"] < state["max_self_heal_iterations"]:
+        return "self_heal"
+    return END
+
+
+def route_after_heal(state: DevPilotGraphState) -> str:
+    last_result = state["results"][-1] if state["results"] else None
+    if _is_failure_output(last_result) and state["heal_count"] < state["max_self_heal_iterations"]:
+        return "self_heal"
+    return END
+
+
+def build_orchestrator_graph():
+    """Compile the LangGraph StateGraph for multi-agent planning & closed-loop self-healing."""
+    builder = StateGraph(DevPilotGraphState)
+    builder.add_node("planner", planner_node)
+    builder.add_node("dispatch_step", dispatch_step_node)
+    builder.add_node("self_heal", self_heal_node)
+
+    builder.add_edge(START, "planner")
+    builder.add_conditional_edges(
+        "planner",
+        route_after_plan,
+        {"dispatch_step": "dispatch_step", END: END},
+    )
+    builder.add_conditional_edges(
+        "dispatch_step",
+        route_after_step,
+        {"dispatch_step": "dispatch_step", "self_heal": "self_heal", END: END},
+    )
+    builder.add_conditional_edges(
+        "self_heal",
+        route_after_heal,
+        {"self_heal": "self_heal", END: END},
+    )
+    return builder.compile()
+
+
+devpilot_graph = build_orchestrator_graph()
+
+
+def run_multi_agent_system(user_query: str) -> dict:
+    """Orchestrate the LangGraph multi-agent StateGraph pipeline with closed-loop self-healing."""
+    initial_state: DevPilotGraphState = {
+        "user_query": user_query,
+        "steps": [],
+        "current_step_idx": 0,
+        "previous_output": "",
+        "results": [],
+        "heal_count": 0,
+        "max_self_heal_iterations": 2,
+    }
+    final_state = devpilot_graph.invoke(initial_state)
+    results = final_state.get("results", [])
 
     return {
         "query": user_query,
         "steps_executed": len(results),
-        "results": [r.model_dump() for r in results],
-        "final_output": (
-            results[-1].output
-            if results
-            else "No output generated"
-        ),
+        "results": results,
+        "final_output": results[-1]["output"] if results else "No output generated",
     }

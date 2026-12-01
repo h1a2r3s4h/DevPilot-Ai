@@ -76,8 +76,66 @@ class _MockClient:
         return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
 
 
+def run_langgraph_orchestrator_eval() -> dict:
+    """Verify compiled LangGraph StateGraph routing and conditional self-healing edges."""
+    import app.agents.orchestrator as orch
+    from app.agents.agent_output import AgentOutput
+
+    orig_plan_task = orch.plan_task
+    orig_agent_map = dict(orch.AGENT_MAP)
+    exec_attempts = 0
+
+    def mock_plan_task(_query: str) -> dict:
+        return {
+            "steps": [
+                {"agent": "coder", "tools": ["rag_search"], "instruction": "Write initial snippet"},
+                {"agent": "executor", "tools": ["code_executor"], "instruction": "Execute snippet"},
+            ]
+        }
+
+    def mock_coder(instruction: str, tools: list) -> AgentOutput:
+        return AgentOutput(
+            agent="coder", status="success", output="```python\nprint(1/0)\n```", tools_used=tools
+        )
+
+    def mock_debugger(instruction: str, tools: list, previous_output: str = "") -> AgentOutput:
+        return AgentOutput(
+            agent="debugger", status="success", output="```python\nprint('ok')\n```", tools_used=tools
+        )
+
+    def mock_executor(instruction: str, tools: list, previous_output: str = "") -> AgentOutput:
+        nonlocal exec_attempts
+        exec_attempts += 1
+        if exec_attempts == 1:
+            return AgentOutput(
+                agent="executor", status="error", output="❌ Error: ZeroDivisionError", tools_used=tools
+            )
+        return AgentOutput(
+            agent="executor", status="success", output="✅ Output (Sandboxed): ok", tools_used=tools
+        )
+
+    try:
+        orch.plan_task = mock_plan_task
+        orch.AGENT_MAP.update({"coder": mock_coder, "debugger": mock_debugger, "executor": mock_executor})
+        res = orch.run_multi_agent_system("Test LangGraph self-healing flow")
+        agent_names = [step["agent"] for step in res["results"]]
+        assert agent_names == [
+            "planner",
+            "coder",
+            "executor",
+            "debugger (self-heal #1)",
+            "executor (verify #1)",
+        ], f"Unexpected trajectory: {agent_names}"
+        assert "✅ Output" in res["final_output"]
+        return {"langgraph_state_graph": "PASS", "trajectory": agent_names}
+    finally:
+        orch.plan_task = orig_plan_task
+        orch.AGENT_MAP.clear()
+        orch.AGENT_MAP.update(orig_agent_map)
+
+
 def run_offline_agent_eval() -> dict:
-    """Verify tool schemas, planner schema, and end-to-end native tool-calling loop."""
+    """Verify tool schemas, planner schema, LangGraph StateGraph, and native tool-calling loop."""
     schemas = tool_registry.to_openai_tools()
     schema_names = {s["function"]["name"] for s in schemas}
     expected_tools = {"rag_search", "memory_search", "code_executor", "web_search"}
@@ -103,10 +161,14 @@ def run_offline_agent_eval() -> dict:
     assert used == ["code_executor"]
     assert output and "sandbox" in output.lower()
 
+    # Run compiled LangGraph StateGraph self-healing trajectory verification
+    graph_res = run_langgraph_orchestrator_eval()
+
     return {
         "schema_count": len(schemas),
         "native_tool_loop": "PASS",
         "tools_invoked": used,
+        **graph_res,
     }
 
 
