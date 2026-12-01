@@ -635,23 +635,23 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
       {isFullscreen && (
         <div className="fixed inset-0 z-50 bg-slate-100/98 dark:bg-zinc-950/98 backdrop-blur-2xl flex flex-col animate-scale-in">
           {/* Modal Header */}
-          <div className="flex items-center justify-between px-6 py-4 bg-white/90 dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-200 dark:border-cyan-500/40 flex items-center justify-center text-cyan-600 dark:text-cyan-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-3 sm:py-4 bg-white/90 dark:bg-zinc-900/90 border-b border-zinc-200 dark:border-zinc-800 shadow-sm">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-200 dark:border-cyan-500/40 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shrink-0">
                 <GitFork size={16} />
               </div>
-              <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 font-mono tracking-tight">
-                  System Architecture Flowchart — Full Screen Explorer
+              <div className="min-w-0">
+                <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 font-mono tracking-tight truncate">
+                  System Architecture Flowchart
                 </h3>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-sans">
+                <p className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 font-sans hidden sm:block">
                   Interactive multi-tier workflow & component diagram
                 </p>
               </div>
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3 flex-wrap">
               {/* Zoom Controls */}
               <div className="flex items-center bg-zinc-100 dark:bg-zinc-800 rounded-lg p-1 border border-zinc-200 dark:border-zinc-700 shadow-2xs">
                 <button
@@ -683,20 +683,20 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
               {/* Download SVG */}
               <button
                 onClick={handleDownloadSvg}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-mono transition-colors shadow-2xs"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-mono transition-colors shadow-2xs"
                 title="Download SVG vector file"
               >
                 <Download size={13} className="text-cyan-600 dark:text-cyan-400" />
-                <span>Export SVG</span>
+                <span className="hidden sm:inline">Export SVG</span>
               </button>
 
               {/* Copy Code */}
               <button
                 onClick={handleCopy}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-mono transition-colors shadow-2xs"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-mono transition-colors shadow-2xs"
               >
                 {copied ? <Check size={13} className="text-emerald-500 dark:text-emerald-400" /> : <Copy size={13} className="text-zinc-400" />}
-                <span>{copied ? "Copied" : "Copy Code"}</span>
+                <span className="hidden sm:inline">{copied ? "Copied" : "Copy Code"}</span>
               </button>
 
               {/* Close Button */}

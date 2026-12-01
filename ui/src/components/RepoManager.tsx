@@ -164,13 +164,13 @@ export const RepoManager: React.FC<RepoManagerProps> = ({ onRepoUpdated }) => {
   const totalFiles = details.reduce((acc, curr) => acc + (curr.file_count || 0), 0);
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-slate-50 dark:bg-zinc-950 overflow-y-auto p-8 gap-6 animate-fade-in transition-colors duration-300">
+    <div className="flex-1 flex flex-col h-full bg-slate-50 dark:bg-zinc-950 overflow-y-auto p-4 sm:p-6 lg:p-8 gap-4 sm:gap-6 animate-fade-in transition-colors duration-300">
       {/* Top Banner & Overview */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-900">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-5 sm:pb-6 border-b border-zinc-200 dark:border-zinc-900">
+        <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <Database className="text-cyan-600 dark:text-cyan-400" size={24} />
-            <h1 className="text-xl font-heading font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">
+            <Database className="text-cyan-600 dark:text-cyan-400 shrink-0" size={22} />
+            <h1 className="text-base sm:text-xl font-heading font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">
               Repository Management & Vector Store
             </h1>
           </div>
@@ -271,7 +271,7 @@ export const RepoManager: React.FC<RepoManagerProps> = ({ onRepoUpdated }) => {
           <p className="text-xs text-zinc-600 dark:text-zinc-400 font-sans">
             Specify the absolute path or relative path to your project. Supports Python, TypeScript, React, HTML, CSS, Markdown, and JSON.
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Input
               type="text"
               value={localPath}
@@ -283,7 +283,7 @@ export const RepoManager: React.FC<RepoManagerProps> = ({ onRepoUpdated }) => {
             <Button
               onClick={handleIndexLocal}
               disabled={loading || !localPath.trim()}
-              className="shrink-0 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs active:scale-95 transition-all shadow-sm"
+              className="w-full sm:w-auto shrink-0 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs active:scale-95 transition-all shadow-sm"
             >
               Start Indexing
             </Button>
@@ -318,7 +318,7 @@ export const RepoManager: React.FC<RepoManagerProps> = ({ onRepoUpdated }) => {
           <p className="text-xs text-zinc-600 dark:text-zinc-400 font-sans">
             Clone shallow git depth into isolated repository storage and automatically build vector embeddings.
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Input
               type="text"
               value={githubUrl}
@@ -330,7 +330,7 @@ export const RepoManager: React.FC<RepoManagerProps> = ({ onRepoUpdated }) => {
             <Button
               onClick={handleIndexGithub}
               disabled={loading || !githubUrl.trim()}
-              className="shrink-0 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs active:scale-95 transition-all shadow-sm"
+              className="w-full sm:w-auto shrink-0 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs active:scale-95 transition-all shadow-sm"
             >
               Clone & Index
             </Button>

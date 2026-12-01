@@ -122,13 +122,13 @@ export const ObservabilityDashboard: React.FC = () => {
   const maxLat = Math.max(latencies.p99 || 0, latencies.p95, latencies.p50, latencies.avg, 10);
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-slate-50 dark:bg-zinc-950 overflow-y-auto p-8 gap-6 animate-fade-in transition-colors duration-300">
+    <div className="flex-1 flex flex-col h-full bg-slate-50 dark:bg-zinc-950 overflow-y-auto p-4 sm:p-6 lg:p-8 gap-4 sm:gap-6 animate-fade-in transition-colors duration-300">
       {/* Top Header & Global Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-900 pb-5">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <Activity className="text-cyan-600 dark:text-cyan-400" size={24} />
-            <h1 className="text-xl font-heading font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-900 pb-4 sm:pb-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <Activity className="text-cyan-600 dark:text-cyan-400 shrink-0" size={22} />
+            <h1 className="text-base sm:text-xl font-heading font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">
               Observability & Real-Time Telemetry
             </h1>
             <span className="text-[10px] font-mono font-bold bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-500/30 px-2.5 py-0.5 rounded-full">
@@ -227,7 +227,7 @@ export const ObservabilityDashboard: React.FC = () => {
             <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="mt-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-ping" />
               <span className="text-lg font-bold text-zinc-900 dark:text-zinc-100 font-mono">
                 {health?.status || "HEALTHY"}
@@ -241,10 +241,10 @@ export const ObservabilityDashboard: React.FC = () => {
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-900 pb-3">
+      <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-900 pb-3 overflow-x-auto no-scrollbar shrink-0">
         <button
           onClick={() => setActiveTab("metrics")}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono transition-all ${
+          className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-mono transition-all whitespace-nowrap shrink-0 ${
             activeTab === "metrics"
               ? "bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-300 dark:border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-semibold shadow-2xs"
               : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
@@ -256,7 +256,7 @@ export const ObservabilityDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab("logs")}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono transition-all ${
+          className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-mono transition-all whitespace-nowrap shrink-0 ${
             activeTab === "logs"
               ? "bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-300 dark:border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-semibold shadow-2xs"
               : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
@@ -268,7 +268,7 @@ export const ObservabilityDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab("traces")}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono transition-all ${
+          className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-mono transition-all whitespace-nowrap shrink-0 ${
             activeTab === "traces"
               ? "bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-300 dark:border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-semibold shadow-2xs"
               : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
@@ -424,7 +424,7 @@ export const ObservabilityDashboard: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="text-[10px] font-mono text-zinc-500 uppercase">Level:</span>
               {["ALL", "INFO", "WARN", "ERROR"].map((lvl) => (
                 <button
@@ -486,15 +486,15 @@ export const ObservabilityDashboard: React.FC = () => {
                       onClick={() => setSelectedLog(selectedLog?.id === log.id ? null : log)}
                       className="p-3.5 hover:bg-zinc-900/50 cursor-pointer transition-colors flex flex-col gap-1.5"
                     >
-                      <div className="flex items-center justify-between text-[11px]">
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded border text-[9px] font-bold ${levelBadge}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                          <span className={`px-2 py-0.5 rounded border text-[9px] font-bold shrink-0 ${levelBadge}`}>
                             {log.level}
                           </span>
-                          <span className="text-zinc-500">{log.component}</span>
-                          <span className="text-zinc-200 font-sans">{log.message}</span>
+                          <span className="text-zinc-500 shrink-0">{log.component}</span>
+                          <span className="text-zinc-200 font-sans break-words">{log.message}</span>
                         </div>
-                        <span className="text-zinc-600 text-[10px]">
+                        <span className="text-zinc-600 text-[10px] shrink-0">
                           {new Date(log.timestamp).toLocaleTimeString()}
                         </span>
                       </div>
@@ -536,20 +536,20 @@ export const ObservabilityDashboard: React.FC = () => {
                 return (
                   <div
                     key={trace.id}
-                    className="p-3 rounded-xl border border-zinc-800/80 bg-zinc-900/30 flex items-center justify-between text-xs font-mono"
+                    className="p-3 rounded-xl border border-zinc-800/80 bg-zinc-900/30 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
                   >
-                    <div className="flex items-center gap-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
                         trace.type === "RAG" ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/30" :
                         trace.type === "AGENT" ? "bg-amber-500/10 text-amber-400 border-amber-500/30" :
                         "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                       }`}>
                         {trace.type}
                       </span>
-                      <span className="text-zinc-200">{trace.name}</span>
+                      <span className="text-zinc-200 truncate">{trace.name}</span>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                       <span className="text-zinc-400 font-semibold">{trace.duration_ms.toFixed(1)} ms</span>
                       <span className={`text-[10px] px-2 py-0.5 rounded ${
                         isError ? "bg-rose-500/10 text-rose-400" : "bg-emerald-500/10 text-emerald-400"

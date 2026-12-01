@@ -212,21 +212,21 @@ export const GitBranchPrModal: React.FC<GitBranchPrModalProps> = ({
         <div className="absolute bottom-0 left-1/4 w-80 h-32 bg-blue-500/10 blur-3xl pointer-events-none" />
 
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800/80 bg-zinc-900/80 relative z-10 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-cyan-950/60 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-sm">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-zinc-800/80 bg-zinc-900/80 relative z-10 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cyan-950/60 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-sm shrink-0">
               <GitPullRequest size={18} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-zinc-100 font-heading">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-xs sm:text-sm font-bold text-zinc-100 font-heading truncate">
                   Git Branch & PR Automation
                 </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-950/60 text-cyan-300 border border-cyan-500/30 font-semibold">
+                <span className="hidden xs:inline-block text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-950/60 text-cyan-300 border border-cyan-500/30 font-semibold">
                   1-CLICK RELEASE
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 font-sans mt-0.5">
+              <p className="text-[10px] sm:text-[11px] text-zinc-400 font-sans mt-0.5 hidden sm:block">
                 Isolate agent code modifications onto a dedicated branch, commit changes, and open a verified GitHub PR.
               </p>
             </div>
@@ -234,14 +234,14 @@ export const GitBranchPrModal: React.FC<GitBranchPrModalProps> = ({
 
           <button
             onClick={onClose}
-            className="text-zinc-500 hover:text-zinc-200 transition-colors p-1.5 rounded-lg hover:bg-zinc-800 border border-transparent hover:border-zinc-700"
+            className="text-zinc-500 hover:text-zinc-200 transition-colors p-1.5 rounded-lg hover:bg-zinc-800 border border-transparent hover:border-zinc-700 shrink-0"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Git Repository Context Bar */}
-        <div className="px-6 py-2.5 bg-zinc-900/40 border-b border-zinc-800/60 flex items-center justify-between text-xs font-mono relative z-10">
+        <div className="px-4 sm:px-6 py-2.5 bg-zinc-900/40 border-b border-zinc-800/60 flex items-center justify-between gap-2 text-xs font-mono relative z-10">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-1.5">
               <span className="text-zinc-500">Current Branch:</span>
@@ -273,7 +273,7 @@ export const GitBranchPrModal: React.FC<GitBranchPrModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 flex-1 overflow-y-auto space-y-5 text-xs font-sans relative z-10">
+        <div className="p-4 sm:p-6 flex-1 overflow-y-auto space-y-4 sm:space-y-5 text-xs font-sans relative z-10">
 
           {/* Status Alert */}
           {statusAlert && (
@@ -308,7 +308,7 @@ export const GitBranchPrModal: React.FC<GitBranchPrModalProps> = ({
           )}
 
           {/* AI PR Generation Action Bar */}
-          <div className="p-3.5 rounded-xl bg-gradient-to-r from-cyan-950/30 via-zinc-900/60 to-zinc-900/30 border border-cyan-500/20 flex items-center justify-between gap-4">
+          <div className="p-3.5 rounded-xl bg-gradient-to-r from-cyan-950/30 via-zinc-900/60 to-zinc-900/30 border border-cyan-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div>
               <h4 className="font-semibold text-zinc-100 flex items-center gap-1.5 text-xs">
                 <Sparkles size={14} className="text-cyan-400" />
@@ -321,7 +321,7 @@ export const GitBranchPrModal: React.FC<GitBranchPrModalProps> = ({
             <button
               onClick={handleGenerateAiDraft}
               disabled={generatingDraft}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono text-xs font-semibold transition-all shrink-0 hover:scale-[1.02] active:scale-[0.98]"
+              className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono text-xs font-semibold transition-all shrink-0 hover:scale-[1.02] active:scale-[0.98]"
             >
               <RefreshCw size={13} className={generatingDraft ? "animate-spin text-cyan-400" : ""} />
               <span>{generatingDraft ? "Synthesizing..." : "Generate AI Draft"}</span>
@@ -475,13 +475,13 @@ export const GitBranchPrModal: React.FC<GitBranchPrModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-zinc-800/80 bg-zinc-900/90 relative z-10 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-zinc-800/80 bg-zinc-900/90 relative z-10 shrink-0">
           <div className="text-[11px] font-mono text-zinc-500 hidden sm:flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>Target: <code className="text-cyan-400">{baseBranch} &larr; {createdBranchSuccess || newBranch || "branch"}</code></span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 w-full sm:w-auto">
             <button
               onClick={onClose}
               className="px-4 py-2 text-xs font-mono text-zinc-400 hover:text-zinc-200 rounded-xl hover:bg-zinc-800 transition-colors"

@@ -65,6 +65,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
   const [previewPlan, setPreviewPlan] = useState<any[] | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
+  const [mobilePane, setMobilePane] = useState<"pipeline" | "inspector">("pipeline");
 
   // Speech Recognition State
   const [isListening, setIsListening] = useState(false);
@@ -283,31 +284,29 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent overflow-hidden relative transition-colors duration-300 animate-fade-in">
       {/* Top Header */}
-      <div className="flex items-center justify-between px-6 py-3.5 border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-md z-10 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 shadow-2xs">
-              <Workflow size={16} className="text-cyan-400" />
-            </div>
-            <div>
-              <h1 className="font-heading font-bold text-sm text-zinc-100 flex items-center gap-2">
-                Multi-Agent Synthesis Engine
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 font-medium">
-                  CLOSED-LOOP ARCHITECTURE
-                </span>
-              </h1>
-              <p className="text-[11px] text-zinc-500 font-mono">
-                Sequential Pipeline: Planner → Coder → Reviewer → Debugger → Executor
-              </p>
-            </div>
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 sm:px-6 py-3 border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-md z-10 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 shadow-2xs shrink-0">
+            <Workflow size={16} className="text-cyan-400" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-heading font-bold text-xs sm:text-sm text-zinc-100 flex flex-wrap items-center gap-2">
+              <span className="truncate">Multi-Agent Synthesis Engine</span>
+              <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 font-medium">
+                CLOSED-LOOP ARCHITECTURE
+              </span>
+            </h1>
+            <p className="text-[10px] sm:text-[11px] text-zinc-500 font-mono truncate">
+              Planner → Coder → Reviewer → Debugger → Executor
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           {executing && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/15 to-blue-500/10 border border-cyan-500/30 text-xs font-mono text-cyan-300 shadow-2xs">
-              <Clock size={13} className="animate-spin text-cyan-400" />
-              <span>Elapsed: {elapsedSeconds}s</span>
+            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/15 to-blue-500/10 border border-cyan-500/30 text-[11px] sm:text-xs font-mono text-cyan-300 shadow-2xs">
+              <Clock size={12} className="animate-spin text-cyan-400" />
+              <span>{elapsedSeconds}s</span>
             </div>
           )}
 
@@ -317,7 +316,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
                 setDiffCode(candidateCode);
                 setIsDiffModalOpen(true);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 text-zinc-200 hover:border-cyan-500/40 hover:text-cyan-300 transition-all shadow-2xs"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-mono bg-gradient-to-b from-zinc-900 to-zinc-950 border border-zinc-800 text-zinc-200 hover:border-cyan-500/40 hover:text-cyan-300 transition-all shadow-2xs"
             >
               <FileCode size={13} className="text-cyan-400" />
               <span>Review Diff</span>
@@ -326,10 +325,40 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
         </div>
       </div>
 
+      {/* Mobile Pane Switcher (hidden on lg+) */}
+      <div className="flex lg:hidden items-center gap-2 px-3 py-2 bg-zinc-950/90 border-b border-zinc-900 shrink-0">
+        <button
+          onClick={() => setMobilePane("pipeline")}
+          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-mono border transition-all ${
+            mobilePane === "pipeline"
+              ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-300 font-semibold"
+              : "bg-zinc-900/50 border-zinc-800/80 text-zinc-400"
+          }`}
+        >
+          <Terminal size={13} />
+          <span>Task & Pipeline ({rawSteps.length}/{nodes.length})</span>
+        </button>
+        <button
+          onClick={() => setMobilePane("inspector")}
+          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-mono border transition-all ${
+            mobilePane === "inspector"
+              ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-300 font-semibold"
+              : "bg-zinc-900/50 border-zinc-800/80 text-zinc-400"
+          }`}
+        >
+          <Code2 size={13} />
+          <span>Inspector</span>
+        </button>
+      </div>
+
       {/* Main Workspace Frame */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* Left Column: Task Composer & Pipeline Timeline */}
-        <div className="w-1/2 border-r border-zinc-900 flex flex-col p-6 overflow-y-auto gap-6 bg-zinc-950/40">
+        <div
+          className={`${
+            mobilePane === "pipeline" ? "flex" : "hidden lg:flex"
+          } w-full lg:w-1/2 lg:border-r border-zinc-900 flex-col p-3.5 sm:p-6 overflow-y-auto gap-4 sm:gap-6 bg-zinc-950/40 min-w-0`}
+        >
           {/* Task Composer Box */}
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-3 shadow-lg">
             <div className="flex items-center justify-between">
@@ -481,8 +510,11 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
                 return (
                   <button
                     key={node.id}
-                    onClick={() => setSelectedNodeId(node.id)}
-                    className={`w-full flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
+                    onClick={() => {
+                      setSelectedNodeId(node.id);
+                      setMobilePane("inspector");
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 p-3 sm:p-3.5 rounded-xl border text-left transition-all ${
                       isSelected
                         ? "bg-cyan-500/10 border-cyan-500/40 shadow-md shadow-cyan-500/5"
                         : "bg-zinc-900/30 border-zinc-800/80 hover:bg-zinc-900/60"
@@ -526,9 +558,13 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
         </div>
 
         {/* Right Column: Agent Inspector & Log Output */}
-        <div className="w-1/2 flex flex-col h-full bg-zinc-950 overflow-hidden">
+        <div
+          className={`${
+            mobilePane === "inspector" ? "flex" : "hidden lg:flex"
+          } w-full lg:w-1/2 flex-col h-full bg-zinc-950 overflow-hidden min-w-0`}
+        >
           {/* Inspector Header */}
-          <div className="p-4 border-b border-zinc-900 bg-zinc-900/30 flex items-center justify-between shrink-0">
+          <div className="p-3.5 sm:p-4 border-b border-zinc-900 bg-zinc-900/30 flex items-center justify-between gap-2 shrink-0">
             <div>
               <div className="text-xs font-bold text-zinc-100 flex items-center gap-2">
                 <Code2 size={15} className="text-cyan-400" />
@@ -560,7 +596,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
 
           {/* Tools Used Badge Bar */}
           {selectedNode.tools && selectedNode.tools.length > 0 && (
-            <div className="px-4 py-2 border-b border-zinc-900/80 bg-zinc-950/80 flex items-center gap-2 text-xs font-mono">
+            <div className="px-3.5 sm:px-4 py-2 border-b border-zinc-900/80 bg-zinc-950/80 flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs font-mono">
               <span className="text-[10px] text-zinc-500 uppercase tracking-wider flex items-center gap-1">
                 <Wrench size={11} /> Tools Dispatched:
               </span>
@@ -576,7 +612,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
           )}
 
           {/* Inspector Content */}
-          <div className="flex-1 overflow-y-auto p-6 font-mono text-xs leading-relaxed text-zinc-300">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 font-mono text-xs leading-relaxed text-zinc-300">
             {selectedNode.output ? (
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}

@@ -21,7 +21,8 @@ import {
   Download,
   Eye,
   Mic,
-  MicOff
+  MicOff,
+  X
 } from "lucide-react";
 import { DevPilotMark } from "./DevPilotMark";
 import { streamAsk, getOrCreateSessionId, resetSessionId, type RepoRegistry } from "../utils/api";
@@ -124,6 +125,19 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
   const [isDiffModalOpen, setIsDiffModalOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"repo" | "model" | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest("[data-dropdown-root]")) {
+        setOpenMenu(null);
+      }
+    };
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [openMenu]);
 
   // Interactive File Peek & Slash Menu state
   const [peekFilePath, setPeekFilePath] = useState<string | null>(null);
@@ -504,109 +518,128 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent overflow-hidden relative transition-colors duration-300">
       {/* Top Workspace Header */}
-      <div className="flex items-center justify-between px-6 py-3 border-b border-zinc-900/80 bg-zinc-950/70 backdrop-blur-xl z-10 shrink-0 transition-colors duration-300">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-zinc-900 to-zinc-900/70 border border-zinc-800 text-xs text-zinc-300 font-mono shadow-2xs">
-            <GitBranch size={13} className="text-cyan-400" />
-            <span className="text-zinc-500">Repo:</span>
-            <span className="font-semibold text-zinc-100">{activeRepoName || "No active repo"}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3 border-b border-zinc-900/80 bg-zinc-950/70 backdrop-blur-xl z-20 shrink-0 transition-colors duration-300">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-zinc-900 to-zinc-900/70 border border-zinc-800 text-xs text-zinc-300 font-mono shadow-2xs max-w-[165px] sm:max-w-none">
+            <GitBranch size={13} className="text-cyan-400 shrink-0" />
+            <span className="text-zinc-500 hidden sm:inline">Repo:</span>
+            <span className="font-semibold text-zinc-100 truncate">{activeRepoName || "No active repo"}</span>
           </div>
 
           {/* Quick Repo Switcher Dropdown */}
           {Object.keys(repos).length > 1 && (
-            <div className="relative group">
-              <button className="flex items-center gap-1 text-[11px] font-mono text-zinc-400 hover:text-zinc-200 px-2 py-1 rounded-lg hover:bg-zinc-900/80 transition-colors">
+            <div className="relative" data-dropdown-root>
+              <button
+                type="button"
+                onClick={() => setOpenMenu(openMenu === "repo" ? null : "repo")}
+                className="flex items-center gap-1 text-[11px] font-mono text-zinc-400 hover:text-zinc-200 px-2 py-1.5 rounded-lg hover:bg-zinc-900/80 border border-transparent hover:border-zinc-800 transition-colors"
+              >
                 <span>Switch</span>
-                <ChevronDown size={12} />
+                <ChevronDown size={12} className={`transition-transform ${openMenu === "repo" ? "rotate-180 text-cyan-400" : ""}`} />
               </button>
-              <div className="absolute left-0 top-full mt-1 w-52 bg-zinc-950/95 border border-zinc-800 rounded-xl shadow-2xl p-1.5 hidden group-hover:block z-50 animate-scale-in backdrop-blur-xl">
-                {Object.keys(repos).map((rName) => (
-                  <button
-                    key={rName}
-                    onClick={() => onSwitchRepo(repos[rName])}
-                    className="w-full text-left px-3 py-1.5 text-xs font-mono text-zinc-300 hover:bg-cyan-950/30 hover:text-cyan-300 rounded-lg truncate transition-colors"
-                  >
-                    {rName}
-                  </button>
-                ))}
-              </div>
+              {openMenu === "repo" && (
+                <div className="absolute left-0 top-full mt-1.5 w-56 max-w-[85vw] bg-zinc-950/95 border border-zinc-800 rounded-xl shadow-2xl p-1.5 z-50 animate-scale-in backdrop-blur-xl">
+                  {Object.keys(repos).map((rName) => (
+                    <button
+                      key={rName}
+                      onClick={() => {
+                        onSwitchRepo(repos[rName]);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-mono text-zinc-300 hover:bg-cyan-950/30 hover:text-cyan-300 rounded-lg truncate transition-colors"
+                    >
+                      {rName}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {/* Dynamic AI Model Selector Dropdown */}
-          <div className="relative group">
-            <button className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-zinc-900/90 to-zinc-950/90 border border-zinc-800 hover:border-cyan-500/40 text-xs text-zinc-300 font-mono transition-all shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-              <span className="text-zinc-500">Model:</span>
-              <span className="font-semibold text-zinc-100 max-w-[130px] truncate">
+          <div className="relative" data-dropdown-root>
+            <button
+              type="button"
+              onClick={() => setOpenMenu(openMenu === "model" ? null : "model")}
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-zinc-900/90 to-zinc-950/90 border border-zinc-800 hover:border-cyan-500/40 text-xs text-zinc-300 font-mono transition-all shadow-2xs"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
+              <span className="text-zinc-500 hidden sm:inline">Model:</span>
+              <span className="font-semibold text-zinc-100 max-w-[100px] sm:max-w-[130px] truncate">
                 {AVAILABLE_MODELS.find(m => m.id === selectedModel)?.name || "Auto Router"}
               </span>
-              <ChevronDown size={12} className="text-zinc-500 group-hover:text-cyan-400 transition-colors" />
+              <ChevronDown size={12} className={`text-zinc-500 transition-transform ${openMenu === "model" ? "rotate-180 text-cyan-400" : ""}`} />
             </button>
-            <div className="absolute left-0 top-full mt-1.5 w-64 bg-zinc-950/95 border border-zinc-800 rounded-xl shadow-2xl p-1.5 hidden group-hover:block z-50 animate-scale-in backdrop-blur-xl">
-              <div className="px-2.5 py-1 text-[10px] font-mono text-zinc-500 uppercase tracking-wider border-b border-zinc-900 mb-1">
-                Active Inference Engine
+            {openMenu === "model" && (
+              <div className="absolute left-0 sm:left-0 top-full mt-1.5 w-64 max-w-[85vw] bg-zinc-950/95 border border-zinc-800 rounded-xl shadow-2xl p-1.5 z-50 animate-scale-in backdrop-blur-xl">
+                <div className="px-2.5 py-1 text-[10px] font-mono text-zinc-500 uppercase tracking-wider border-b border-zinc-900 mb-1">
+                  Active Inference Engine
+                </div>
+                {AVAILABLE_MODELS.map((modelItem) => {
+                  const isSelected = modelItem.id === selectedModel;
+                  return (
+                    <button
+                      key={modelItem.id}
+                      onClick={() => {
+                        setSelectedModel(modelItem.id);
+                        localStorage.setItem("devpilot_selected_model", modelItem.id);
+                        setOpenMenu(null);
+                        toast({ type: "success", title: "Active Model Switched", description: modelItem.name });
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-mono transition-all text-left ${
+                        isSelected
+                          ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-semibold shadow-xs"
+                          : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isSelected ? "bg-cyan-400" : "bg-zinc-600"}`} />
+                        <span className="truncate">{modelItem.name}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-500 shrink-0 ml-1">
+                        {modelItem.badge}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              {AVAILABLE_MODELS.map((modelItem) => {
-                const isSelected = modelItem.id === selectedModel;
-                return (
-                  <button
-                    key={modelItem.id}
-                    onClick={() => {
-                      setSelectedModel(modelItem.id);
-                      localStorage.setItem("devpilot_selected_model", modelItem.id);
-                      toast({ type: "success", title: "Active Model Switched", description: modelItem.name });
-                    }}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-mono transition-all text-left ${
-                      isSelected
-                        ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-semibold shadow-xs"
-                        : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? "bg-cyan-400" : "bg-zinc-600"}`} />
-                      <span className="truncate">{modelItem.name}</span>
-                    </div>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-500">
-                      {modelItem.badge}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {messages.length > 0 && (
             <button
               onClick={handleExportReport}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-gradient-to-b from-zinc-900/90 to-zinc-950/90 border border-zinc-800/80 text-zinc-300 hover:text-cyan-400 hover:border-cyan-500/40 transition-all shadow-2xs hover:scale-102"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-mono bg-gradient-to-b from-zinc-900/90 to-zinc-950/90 border border-zinc-800/80 text-zinc-300 hover:text-cyan-400 hover:border-cyan-500/40 transition-all shadow-2xs hover:scale-102"
               title="Export session as Markdown report"
             >
               <Download size={13} className="text-cyan-400" />
-              <span>Export</span>
+              <span className="hidden sm:inline">Export</span>
             </button>
           )}
 
           <button
             onClick={() => setShowHistoryDrawer(!showHistoryDrawer)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono border transition-all ${
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-mono border transition-all ${
               showHistoryDrawer
                 ? "bg-gradient-to-r from-cyan-500/20 to-blue-500/10 border-cyan-500/40 text-cyan-300 font-semibold shadow-xs"
                 : "bg-gradient-to-b from-zinc-900/90 to-zinc-950/90 border-zinc-800/80 text-zinc-400 hover:text-zinc-200 shadow-2xs hover:border-zinc-700"
             }`}
+            title="Toggle conversation history"
           >
             <History size={13} />
-            <span>History ({sessions.length})</span>
+            <span className="hidden sm:inline">History</span>
+            <span>({sessions.length})</span>
           </button>
 
           <button
             onClick={handleNewChat}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-mono bg-gradient-to-r from-cyan-500 via-cyan-600 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold transition-all shadow-md shadow-cyan-500/25 border border-cyan-400/30 active:scale-95"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-mono bg-gradient-to-r from-cyan-500 via-cyan-600 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold transition-all shadow-md shadow-cyan-500/25 border border-cyan-400/30 active:scale-95"
+            title="Start new conversation"
           >
             <Plus size={13} />
-            <span>New Chat</span>
+            <span className="hidden xs:inline sm:inline">New Chat</span>
           </button>
         </div>
       </div>
@@ -616,31 +649,31 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
         <div 
           ref={chatContainerRef}
           onScroll={handleChatScroll}
-          className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-6"
+          className="flex-1 min-w-0 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-5 sm:gap-6"
         >
           {messages.length === 0 ? (
             /* Welcome / Empty State Screen */
-            <div className="max-w-3xl w-full mx-auto my-auto flex flex-col items-center text-center py-12 animate-fade-in-up">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-400 mb-6 shadow-2xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="max-w-3xl w-full mx-auto my-auto flex flex-col items-center text-center py-5 sm:py-12 px-1 animate-fade-in-up">
+              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] sm:text-[11px] font-mono text-zinc-400 mb-5 sm:mb-6 shadow-2xs max-w-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                 <span>Air-Gapped Local Engine</span>
                 <span className="text-zinc-600">•</span>
-                <span className="text-cyan-400 font-semibold">{activeRepoName || "Active Repository"}</span>
+                <span className="text-cyan-400 font-semibold truncate max-w-[140px] sm:max-w-none">{activeRepoName || "Active Repository"}</span>
               </div>
 
-              <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 mb-5 shadow-xl shadow-black/40">
-                <DevPilotMark size={28} className="text-cyan-400" />
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 mb-4 sm:mb-5 shadow-xl shadow-black/40">
+                <DevPilotMark size={26} className="text-cyan-400" />
               </div>
 
-              <h2 className="font-heading text-2xl font-bold text-zinc-100 tracking-tight">
+              <h2 className="font-heading text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight px-2">
                 Codebase Intelligence & Reasoning
               </h2>
-              <p className="text-xs text-zinc-400 font-mono mt-2 max-w-lg leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-zinc-400 font-mono mt-2 max-w-lg leading-relaxed px-2">
                 Hybrid semantic retrieval (BM25 + FAISS + Cross-Encoder) grounded directly on local source trees.
               </p>
 
               {/* Suggestions Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 w-full mt-9 text-left">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5 w-full mt-6 sm:mt-9 text-left">
                 {promptSuggestions.map((s, idx) => (
                   <button
                     key={idx}
@@ -672,15 +705,15 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
                       key={m.id || index}
                       className="flex justify-end w-full animate-fade-in"
                     >
-                      <div className="max-w-2xl flex flex-col items-end">
+                      <div className="max-w-[92%] sm:max-w-2xl flex flex-col items-end">
                         <div className="flex items-center gap-1.5 mb-1.5 px-1 text-[10px] font-mono text-zinc-400">
                           <User size={11} className="text-cyan-400" />
                           <span>You</span>
                           <span>•</span>
                           <span>{m.timestamp}</span>
                         </div>
-                        <div className="rounded-2xl px-5 py-3 text-[13px] font-sans leading-relaxed bg-gradient-to-br from-zinc-900/95 via-zinc-900/85 to-cyan-950/25 border border-zinc-800/90 text-zinc-100 shadow-md shadow-black/25 hover:border-cyan-500/30 transition-all">
-                          <div className="whitespace-pre-wrap font-sans">{m.content}</div>
+                        <div className="rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3 text-[13px] font-sans leading-relaxed bg-gradient-to-br from-zinc-900/95 via-zinc-900/85 to-cyan-950/25 border border-zinc-800/90 text-zinc-100 shadow-md shadow-black/25 hover:border-cyan-500/30 transition-all max-w-full">
+                          <div className="whitespace-pre-wrap break-words font-sans">{m.content}</div>
                         </div>
                       </div>
                     </div>
@@ -690,19 +723,19 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
                 return (
                   <div
                     key={m.id || index}
-                    className="w-full flex flex-col pt-2 pb-6 border-b border-zinc-900/90 last:border-b-0 animate-fade-in"
+                    className="w-full min-w-0 flex flex-col pt-2 pb-6 border-b border-zinc-900/90 last:border-b-0 animate-fade-in"
                   >
                     {/* Assistant Header Bar */}
-                    <div className="flex items-center justify-between pb-3 mb-4 border-b border-zinc-800/60">
-                      <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-800/60">
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                         <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-cyan-400 shrink-0 shadow-2xs">
                           <DevPilotMark size={14} className="text-cyan-400" />
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                           <span className="text-xs font-semibold text-zinc-100 font-mono tracking-tight">
                             DevPilot Engine
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-400 font-medium">
+                          <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-400 font-medium">
                             Hybrid Grounded
                           </span>
                           <span className="text-zinc-600 text-xs">•</span>
@@ -711,7 +744,7 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
                       </div>
 
                       {/* Action buttons */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                         <button
                           onClick={() => {
                             navigator.clipboard.writeText(m.content);
@@ -964,65 +997,85 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
           )}
         </div>
 
-        {/* History Drawer Sidebar */}
+        {/* History Drawer Sidebar (overlay on mobile, inline on lg+) */}
         {showHistoryDrawer && (
-          <aside className="w-64 border-l border-zinc-200 dark:border-zinc-900 bg-white/95 dark:bg-zinc-950/95 p-4 flex flex-col gap-3 shrink-0 animate-slide-in-right shadow-lg dark:shadow-2xl z-20">
-            <div className="flex items-center justify-between pb-2 border-b border-zinc-200 dark:border-zinc-900 text-xs font-mono text-zinc-600 dark:text-zinc-400 font-semibold">
-              <span className="flex items-center gap-1.5">
-                <History size={14} className="text-cyan-600 dark:text-cyan-400" />
-                Conversations
-              </span>
-              {messages.length > 0 && (
-                <button
-                  onClick={() => setShowClearConfirm(true)}
-                  className="text-zinc-400 hover:text-rose-500 transition-colors p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                  title="Clear this conversation"
-                >
-                  <Trash2 size={13} />
-                </button>
-              )}
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-1">
-              {sessions.length === 0 ? (
-                <div className="text-[11px] text-zinc-400 dark:text-zinc-600 font-mono py-4 text-center">
-                  No saved conversations.
-                </div>
-              ) : (
-                sessions.map((s) => {
-                  const isActive = s.id === sessionId;
-                  return (
+          <>
+            <div
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs z-30 lg:hidden"
+              onClick={() => setShowHistoryDrawer(false)}
+              aria-hidden="true"
+            />
+            <aside className="fixed inset-y-0 right-0 z-40 w-72 max-w-[85vw] lg:static lg:w-64 border-l border-zinc-200 dark:border-zinc-900 bg-white/95 dark:bg-zinc-950/95 p-4 flex flex-col gap-3 shrink-0 animate-slide-in-right shadow-2xl lg:z-20 backdrop-blur-xl">
+              <div className="flex items-center justify-between pb-2 border-b border-zinc-200 dark:border-zinc-900 text-xs font-mono text-zinc-600 dark:text-zinc-400 font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <History size={14} className="text-cyan-600 dark:text-cyan-400" />
+                  Conversations
+                </span>
+                <div className="flex items-center gap-1">
+                  {messages.length > 0 && (
                     <button
-                      key={s.id}
-                      onClick={() => setSessionId(s.id)}
-                      className={`w-full text-left p-2.5 rounded-lg text-xs transition-all ${
-                        isActive
-                          ? "bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-300 dark:border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-semibold shadow-2xs"
-                          : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200 border border-transparent"
-                      }`}
+                      onClick={() => setShowClearConfirm(true)}
+                      className="text-zinc-400 hover:text-rose-500 transition-colors p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                      title="Clear this conversation"
                     >
-                      <div className="truncate font-medium">{s.title}</div>
-                      <div className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono mt-0.5">
-                        {new Date(s.updatedAt).toLocaleDateString()}
-                      </div>
+                      <Trash2 size={13} />
                     </button>
-                  );
-                })
-              )}
-            </div>
-          </aside>
+                  )}
+                  <button
+                    onClick={() => setShowHistoryDrawer(false)}
+                    className="lg:hidden text-zinc-400 hover:text-zinc-100 transition-colors p-1 rounded hover:bg-zinc-900"
+                    title="Close history"
+                    aria-label="Close history"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-1">
+                {sessions.length === 0 ? (
+                  <div className="text-[11px] text-zinc-400 dark:text-zinc-600 font-mono py-4 text-center">
+                    No saved conversations.
+                  </div>
+                ) : (
+                  sessions.map((s) => {
+                    const isActive = s.id === sessionId;
+                    return (
+                      <button
+                        key={s.id}
+                        onClick={() => {
+                          setSessionId(s.id);
+                          if (window.innerWidth < 1024) setShowHistoryDrawer(false);
+                        }}
+                        className={`w-full text-left p-2.5 rounded-lg text-xs transition-all ${
+                          isActive
+                            ? "bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-300 dark:border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-semibold shadow-2xs"
+                            : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200 border border-transparent"
+                        }`}
+                      >
+                        <div className="truncate font-medium">{s.title}</div>
+                        <div className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono mt-0.5">
+                          {new Date(s.updatedAt).toLocaleDateString()}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          </>
         )}
       </div>
 
       {/* Expandable Low-Profile Composer Footer */}
-      <div className="p-4 bg-zinc-950/80 border-t border-zinc-900/80 shrink-0 backdrop-blur-2xl transition-colors duration-300">
+      <div className="p-2.5 sm:p-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-zinc-950/80 border-t border-zinc-900/80 shrink-0 backdrop-blur-2xl transition-colors duration-300">
         <div className="max-w-5xl xl:max-w-6xl w-full mx-auto relative">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (!showSlashMenu) handleSubmit();
             }}
-            className="rounded-2xl border border-zinc-800/80 bg-gradient-to-b from-zinc-900/90 via-zinc-900/70 to-zinc-950/90 backdrop-blur-xl p-3 focus-within:border-cyan-500/60 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:shadow-xl focus-within:shadow-cyan-950/30 transition-all shadow-xl shadow-black/40 relative"
+            className="rounded-2xl border border-zinc-800/80 bg-gradient-to-b from-zinc-900/90 via-zinc-900/70 to-zinc-950/90 backdrop-blur-xl p-2 sm:p-3 focus-within:border-cyan-500/60 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:shadow-xl focus-within:shadow-cyan-950/30 transition-all shadow-xl shadow-black/40 relative"
           >
             {/* Quick Slash Commands Popup */}
             {showSlashMenu && (
@@ -1065,27 +1118,26 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
               className="w-full bg-transparent px-3 py-2 text-[13px] font-sans text-zinc-100 placeholder:text-zinc-500 resize-none outline-none leading-relaxed min-h-[44px]"
             />
 
-            <div className="flex items-center justify-between px-3 pt-2.5 border-t border-zinc-800/60 text-[11px] font-mono text-zinc-500">
-              <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1.5 text-zinc-400">
-                  <GitBranch size={11} className="text-cyan-400" />
-                  <span className="text-[10px] text-zinc-400 font-semibold">{activeRepoName || "devpilot-ai"}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2 sm:px-3 pt-2 sm:pt-2.5 border-t border-zinc-800/60 text-[11px] font-mono text-zinc-500">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span className="flex items-center gap-1 text-zinc-400 min-w-0">
+                  <GitBranch size={11} className="text-cyan-400 shrink-0" />
+                  <span className="text-[10px] text-zinc-400 font-semibold truncate max-w-[90px] sm:max-w-none">{activeRepoName || "devpilot-ai"}</span>
                 </span>
                 <span className="text-zinc-700">•</span>
-                <span className="text-cyan-400 font-semibold cursor-pointer hover:underline text-[10px]" onClick={() => { setInput("/"); setShowSlashMenu(true); }}>
+                <span className="text-cyan-400 font-semibold cursor-pointer hover:underline text-[10px] shrink-0" onClick={() => { setInput("/"); setShowSlashMenu(true); }}>
                   / quick actions
                 </span>
                 {isListening && (
-                  <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-[10px] font-mono animate-pulse">
+                  <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-[10px] font-mono animate-pulse shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
                     Listening...
                   </span>
                 )}
                 {input.length > 0 && !isListening && (
-                  <>
-                    <span className="text-zinc-700">•</span>
-                    <span>{input.length} chars</span>
-                  </>
+                  <span className="hidden sm:inline text-zinc-500">
+                    • {input.length} chars
+                  </span>
                 )}
               </div>
 
