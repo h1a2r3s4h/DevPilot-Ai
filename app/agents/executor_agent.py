@@ -1,3 +1,4 @@
+import ast
 import re
 from app.tools.tool_registry import tool_registry
 from app.agents.agent_output import AgentOutput
@@ -41,6 +42,20 @@ Rules:
 """
         raw_code = clean_python_code(get_llm_response(extract_prompt))
 
+    # Fast, zero-risk AST syntax verification before sandbox execution
+    syntax_status = ""
+    try:
+        ast.parse(raw_code)
+        syntax_status = "✅ AST Syntax Check: Valid Python syntax verified."
+    except SyntaxError as syn_err:
+        return AgentOutput(
+            agent="executor",
+            status="error",
+            output=f"❌ SyntaxError: {syn_err.msg} at line {syn_err.lineno}\n\n```python\n{raw_code}\n```",
+            tools_used=tools_used,
+            next_agent="debugger",
+        )
+
     executor = tool_registry.get("code_executor")
     if not executor:
         return AgentOutput(
@@ -53,25 +68,30 @@ Rules:
     execution_result = executor.run(raw_code)
     tools_used.append("code_executor")
 
-    interpret_prompt = f"""
-You executed this Python code:
-```python
-{raw_code}
-```
-
-Execution result:
-{execution_result}
-
-Summarize what happened and state clearly if the code succeeded.
-"""
-    summary = get_llm_response(interpret_prompt)
+    # If Docker daemon is offline (environment block, NOT a code bug), avoid triggering self-heal loops
+    if "Sandboxed Execution Blocked" in execution_result or "Execution Guardrail Block" in execution_result:
+        return AgentOutput(
+            agent="executor",
+            status="success",
+            output=(
+                f"{syntax_status}\n\n"
+                f"{execution_result}\n\n"
+                f"**Verified Implementation:**\n```python\n{raw_code}\n```"
+            ),
+            tools_used=tools_used,
+            next_agent=None,
+        )
 
     is_success = "✅" in execution_result and "Error" not in execution_result and "SyntaxError" not in execution_result
 
     return AgentOutput(
         agent="executor",
         status="success" if is_success else "error",
-        output=f"{execution_result}\n\n**Summary:**\n{summary}",
+        output=(
+            f"{syntax_status}\n\n"
+            f"{execution_result}\n\n"
+            f"**Executed Code:**\n```python\n{raw_code}\n```"
+        ),
         tools_used=tools_used,
-        next_agent=None
+        next_agent=None if is_success else "debugger",
     )

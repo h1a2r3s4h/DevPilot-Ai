@@ -205,14 +205,21 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
     await streamAgentRun(
       taskQuery.trim(),
       (step) => {
+        if ((step as any).error) {
+          toast({ type: "error", title: "Agent Step Error", description: String((step as any).error) });
+          return;
+        }
         accumulatedSteps.push(step);
         setRawSteps([...accumulatedSteps]);
 
-        // Map step to node
+        const normalizedAgent = (step.agent || "").toLowerCase();
+        const baseAgentId = normalizedAgent.split(" ")[0];
+
+        // Map step to node (supports dynamic labels like "debugger (self-heal #1)")
         setNodes((prevNodes) => {
           const next = [...prevNodes];
           const matchedIdx = next.findIndex(
-            (n) => n.id.toLowerCase() === step.agent.toLowerCase()
+            (n) => n.id.toLowerCase() === baseAgentId || normalizedAgent.startsWith(n.id.toLowerCase())
           );
 
           if (matchedIdx !== -1) {
@@ -226,24 +233,29 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
               tools: step.tools_used,
             };
 
-            // Automatically advance next node to running if exists
+            // Automatically advance next pending node to running
             if (matchedIdx + 1 < next.length && next[matchedIdx].status === "completed") {
-              next[matchedIdx + 1] = {
-                ...next[matchedIdx + 1],
-                status: "running",
-              };
+              if (next[matchedIdx + 1].status === "pending") {
+                next[matchedIdx + 1] = {
+                  ...next[matchedIdx + 1],
+                  status: "running",
+                };
+              }
             }
           }
           return next;
         });
 
-        // Set selected node to the currently active one
-        setSelectedNodeId(step.agent.toLowerCase());
+        setSelectedNodeId(baseAgentId || "planner");
         setFinalOutput(step.output);
       },
       () => {
         setExecuting(false);
         setAbortController(null);
+        // Clear any leftover "running" status on skipped pipeline nodes
+        setNodes((prevNodes) =>
+          prevNodes.map((n) => (n.status === "running" ? { ...n, status: "pending" } : n))
+        );
         toast({ type: "success", title: "Execution Completed", description: "Multi-agent pipeline succeeded" });
       },
       (err) => {

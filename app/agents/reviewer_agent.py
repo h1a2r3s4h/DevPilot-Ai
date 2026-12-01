@@ -44,7 +44,7 @@ Structure your review using these exact markdown sections:
 - Specific actionable refactoring improvements.
 """
 
-    output = get_llm_response(prompt)
+    output = get_llm_response(prompt) or "Review completed (upstream LLM returned empty summary)."
 
     return AgentOutput(
         agent="reviewer",

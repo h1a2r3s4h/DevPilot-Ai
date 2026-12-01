@@ -70,10 +70,10 @@ Rules for Professional Output:
 
 Technical Response:
 """
-    output = get_llm_response(prompt)
+    output = get_llm_response(prompt) or "⚠️ Coder agent received an empty response from the upstream LLM provider. Please retry or switch models."
     return AgentOutput(
         agent="coder",
-        status="success",
+        status="success" if not output.startswith("⚠️") else "error",
         output=output,
         tools_used=tools_used,
         next_agent="reviewer"

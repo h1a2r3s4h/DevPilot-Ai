@@ -118,6 +118,7 @@ def run_langgraph_orchestrator_eval() -> dict:
         orch.plan_task = mock_plan_task
         orch.AGENT_MAP.update({"coder": mock_coder, "debugger": mock_debugger, "executor": mock_executor})
         res = orch.run_multi_agent_system("Test LangGraph self-healing flow")
+        streamed = list(orch.stream_multi_agent_system("Test LangGraph self-healing flow"))
         agent_names = [step["agent"] for step in res["results"]]
         assert agent_names == [
             "planner",
@@ -126,6 +127,7 @@ def run_langgraph_orchestrator_eval() -> dict:
             "debugger (self-heal #1)",
             "executor (verify #1)",
         ], f"Unexpected trajectory: {agent_names}"
+        assert len(streamed) >= 3
         assert "✅ Output" in res["final_output"]
         return {"langgraph_state_graph": "PASS", "trajectory": agent_names}
     finally:

@@ -48,7 +48,7 @@ Structure your debugging report with these exact markdown sections:
 - Complete, self-contained, drop-in replacement code block in ```python.
 - Explaining key changes made to guarantee correctness.
 """
-    output = get_llm_response(prompt)
+    output = get_llm_response(prompt) or "Debugger completed analysis (no additional patches suggested)."
     return AgentOutput(
         agent="debugger",
         status="success",

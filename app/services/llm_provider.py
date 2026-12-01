@@ -10,7 +10,8 @@ from app.core.observability import metrics_tracker, log_tracker, trace_tracker
 
 client = OpenAI(
     api_key=settings.OPENROUTER_API_KEY,
-    base_url="https://openrouter.ai/api/v1"
+    base_url="https://openrouter.ai/api/v1",
+    timeout=35.0,
 )
 
 SYSTEM_PROMPT = """You are DevPilot AI, an elite software engineer and codebase assistant.
@@ -42,7 +43,8 @@ def get_llm_response(prompt: str, model: str | None = None) -> str:
             temperature=0.3,
         )
         duration_ms = (time.time() - start) * 1000
-        content = response.choices[0].message.content
+        msg = response.choices[0].message
+        content = msg.content or getattr(msg, "reasoning", None) or ""
         est_resp_tokens = len(content.split()) if content else 0
         total_tokens = est_tokens + est_resp_tokens
         

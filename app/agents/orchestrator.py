@@ -206,3 +206,29 @@ def run_multi_agent_system(user_query: str) -> dict:
         "results": results,
         "final_output": results[-1]["output"] if results else "No output generated",
     }
+
+
+def stream_multi_agent_system(user_query: str):
+    """Stream each AgentOutput step in real time as LangGraph nodes complete."""
+    initial_state: DevPilotGraphState = {
+        "user_query": user_query,
+        "steps": [],
+        "current_step_idx": 0,
+        "previous_output": "",
+        "results": [],
+        "heal_count": 0,
+        "max_self_heal_iterations": 2,
+    }
+    emitted_count = 0
+    for event in devpilot_graph.stream(initial_state, stream_mode="updates"):
+        for node_update in event.values():
+            if not isinstance(node_update, dict):
+                continue
+            node_results = node_update.get("results")
+            if not node_results:
+                continue
+            # Each node passes accumulated results; emit only newly added entries
+            new_entries = node_results[emitted_count:]
+            for item in new_entries:
+                yield item
+            emitted_count = len(node_results)

@@ -126,7 +126,7 @@ User Request:
                 {"role": "user", "content": prompt}
             ],
             temperature=0.2,
-            max_retries=2
+            max_retries=1
         )
         return plan.model_dump()
     except Exception as e:

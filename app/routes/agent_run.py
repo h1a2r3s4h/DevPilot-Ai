@@ -3,7 +3,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from app.core.limiter import limiter
-from app.agents.orchestrator import run_multi_agent_system
+from app.agents.orchestrator import run_multi_agent_system, stream_multi_agent_system
 from app.agents.planner_agent import plan_task
 from app.core.observability import metrics_tracker, log_tracker, trace_tracker
 
@@ -110,10 +110,9 @@ def run_agent_stream(
             return
 
         try:
-            result = run_multi_agent_system(body.query)
-            steps = result.get("results", [])
-            
-            for step in steps:
+            steps_count = 0
+            for step in stream_multi_agent_system(body.query):
+                steps_count += 1
                 chunk = {
                     "agent": step["agent"],
                     "status": step["status"],
@@ -121,27 +120,23 @@ def run_agent_stream(
                     "tools_used": step.get("tools_used", []),
                     "next_agent": step.get("next_agent", None),
                 }
-                yield (
-                    f"data: "
-                    f"{json.dumps(chunk)}"
-                    f"\n\n"
-                )
+                yield f"data: {json.dumps(chunk)}\n\n"
             yield "data: [DONE]\n\n"
-            
+
             duration_ms = (time.time() - start) * 1000
-            metrics_tracker.record_agent_run(steps=len(steps), is_error=False)
+            metrics_tracker.record_agent_run(steps=steps_count, is_error=False)
             trace_tracker.record_span(
-                name=f"Multi-Agent Stream ({len(steps)} steps)",
+                name=f"Multi-Agent Stream ({steps_count} steps)",
                 span_type="AGENT",
                 duration_ms=duration_ms,
                 status="SUCCESS",
-                metadata={"steps": len(steps)}
+                metadata={"steps": steps_count}
             )
             log_tracker.add_event(
                 level="INFO",
                 component="AGENT",
                 message=f"Agent SSE stream finished in {duration_ms:.1f}ms",
-                details={"duration_ms": round(duration_ms, 2), "steps": len(steps)}
+                details={"duration_ms": round(duration_ms, 2), "steps": steps_count}
             )
         except Exception as e:
             duration_ms = (time.time() - start) * 1000
