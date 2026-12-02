@@ -34,7 +34,7 @@ Most AI coding assistants only generate text. If there is a syntax error or a br
 
 <div align="center">
 
-![DevPilot AI Architecture and Flow](./assets/architecture_and_flow.png)
+![DevPilot AI v2.0 Architecture and Flow](./assets/devpilot_architecture_flow.png)
 
 </div>
 
