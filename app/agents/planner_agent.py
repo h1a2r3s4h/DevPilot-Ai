@@ -1,7 +1,7 @@
 from crewai import Agent
 from app.services.crewai_llm import CustomLLM
 from app.tools.tool_registry import tool_registry
-from app.services.llm_provider import client
+from app.services.llm_provider import resolve_client_and_model, get_default_fast_model
 import json
 import instructor
 from pydantic import BaseModel, Field
@@ -23,12 +23,14 @@ class PlanStep(BaseModel):
 
 class ExecutionPlan(BaseModel):
     steps: List[PlanStep] = Field(
-        ..., 
+        ...,
+        min_length=1,
         description="The sequence of execution steps to accomplish the task."
     )
 
-# Wrap the client with instructor for structured output enforcement
-instructor_client = instructor.from_openai(client)
+# Wrap the fastest configured provider client with instructor for structured output enforcement
+_planner_client, _planner_default_model = resolve_client_and_model()
+instructor_client = instructor.from_openai(_planner_client, mode=instructor.Mode.JSON)
 
 def create_planner_agent():
     return Agent(
@@ -118,9 +120,15 @@ User Request:
 """
 
     try:
-        # Enforce structured output matching ExecutionPlan schema via OpenRouter
-        plan: ExecutionPlan = instructor_client.chat.completions.create(
-            model="openrouter/free",
+        # Enforce structured output matching ExecutionPlan schema on fastest active inference provider
+        active_client, active_model = resolve_client_and_model(get_default_fast_model())
+        active_instructor = (
+            instructor.from_openai(active_client, mode=instructor.Mode.JSON)
+            if active_client is not _planner_client
+            else instructor_client
+        )
+        plan: ExecutionPlan = active_instructor.chat.completions.create(
+            model=active_model,
             response_model=ExecutionPlan,
             messages=[
                 {"role": "user", "content": prompt}
@@ -128,6 +136,8 @@ User Request:
             temperature=0.2,
             max_retries=1
         )
+        if not plan.steps:
+            raise ValueError("Model returned empty execution plan steps")
         return plan.model_dump()
     except Exception as e:
         print(f"\n[Planner Error] Instructor parsing failed, using fallback plan: {e}\n")

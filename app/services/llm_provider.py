@@ -14,6 +14,74 @@ client = OpenAI(
     timeout=35.0,
 )
 
+# Optional direct ultra-fast provider clients (activated automatically when env keys are set)
+_groq_client = (
+    OpenAI(
+        api_key=os.getenv("GROQ_API_KEY") or settings.GROQ_API_KEY,
+        base_url="https://api.groq.com/openai/v1",
+        timeout=25.0,
+    )
+    if (os.getenv("GROQ_API_KEY") or settings.GROQ_API_KEY)
+    else None
+)
+_gemini_client = (
+    OpenAI(
+        api_key=os.getenv("GEMINI_API_KEY") or settings.GEMINI_API_KEY,
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        timeout=30.0,
+    )
+    if (os.getenv("GEMINI_API_KEY") or settings.GEMINI_API_KEY)
+    else None
+)
+_openai_direct_client = (
+    OpenAI(
+        api_key=os.getenv("OPENAI_API_KEY") or settings.OPENAI_API_KEY,
+        timeout=30.0,
+    )
+    if (os.getenv("OPENAI_API_KEY") or settings.OPENAI_API_KEY)
+    else None
+)
+
+# Verified fast free fallback on OpenRouter (~1s latency) when primary model hits quota/rate limit
+FAST_FREE_FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning:free"
+
+
+def get_default_fast_model() -> str:
+    """Return the lowest-latency configured model slug across enabled inference providers."""
+    override = (os.getenv("DEFAULT_FAST_MODEL") or settings.DEFAULT_FAST_MODEL or "").strip()
+    if override:
+        return override
+    if _groq_client is not None:
+        return "groq/llama-3.3-70b-versatile"
+    if _gemini_client is not None:
+        return "gemini/gemini-2.5-flash-lite"
+    if _openai_direct_client is not None:
+        return "openai-direct/gpt-4o-mini"
+    return "google/gemini-2.5-flash-lite"
+
+
+def resolve_client_and_model(requested_model: str | None = None) -> tuple[OpenAI, str]:
+    """Route a model slug cleanly to Groq, Gemini Direct, OpenAI Direct, or OpenRouter."""
+    raw = (requested_model or "").strip() or get_default_fast_model()
+
+    if raw.startswith("groq/"):
+        if _groq_client is not None:
+            return _groq_client, raw.removeprefix("groq/")
+        # Fallback transparently to OpenRouter Llama 3.3 70B if GROQ_API_KEY is unset
+        return client, "meta-llama/llama-3.3-70b-instruct"
+
+    if raw.startswith("gemini/"):
+        if _gemini_client is not None:
+            return _gemini_client, raw.removeprefix("gemini/")
+        return client, "google/gemini-2.5-flash-lite"
+
+    if raw.startswith("openai-direct/"):
+        if _openai_direct_client is not None:
+            return _openai_direct_client, raw.removeprefix("openai-direct/")
+        return client, "openai/gpt-4o-mini"
+
+    return client, raw
+
 SYSTEM_PROMPT = """You are DevPilot AI, an elite software engineer and codebase assistant.
 You analyze real-world codebases with context-aware precision.
 
@@ -31,9 +99,9 @@ Core Operational Rules:
 def get_llm_response(prompt: str, model: str | None = None) -> str:
     start = time.time()
     est_tokens = len(prompt.split()) + 150
-    chosen_model = model or "openrouter/free"
+    active_client, chosen_model = resolve_client_and_model(model)
     try:
-        response = client.chat.completions.create(
+        response = active_client.chat.completions.create(
             model=chosen_model,
             max_tokens=4096,
             messages=[
@@ -64,6 +132,30 @@ def get_llm_response(prompt: str, model: str | None = None) -> str:
         )
         return content
     except Exception as e:
+        if chosen_model != FAST_FREE_FALLBACK_MODEL:
+            log_tracker.add_event(
+                level="WARN",
+                component="LLM",
+                message=f"Primary model ({chosen_model}) failed ({e}); retrying fast fallback ({FAST_FREE_FALLBACK_MODEL}).",
+                details={"failed_model": chosen_model, "fallback": FAST_FREE_FALLBACK_MODEL}
+            )
+            try:
+                fb_resp = client.chat.completions.create(
+                    model=FAST_FREE_FALLBACK_MODEL,
+                    max_tokens=4096,
+                    messages=[
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": prompt},
+                    ],
+                    temperature=0.3,
+                )
+                fb_msg = fb_resp.choices[0].message
+                fb_content = fb_msg.content or getattr(fb_msg, "reasoning", None) or ""
+                if fb_content:
+                    metrics_tracker.record_llm_call(tokens_estimated=est_tokens + len(fb_content.split()), is_error=False)
+                    return fb_content
+            except Exception:
+                pass
         duration_ms = (time.time() - start) * 1000
         metrics_tracker.record_llm_call(tokens_estimated=est_tokens, is_error=True)
         trace_tracker.record_span(
@@ -87,9 +179,9 @@ def stream_llm_response(prompt: str, model: str | None = None):
     est_tokens = len(prompt.split()) + 150
     chunks_count = 0
     generated_text = ""
-    chosen_model = model or "openrouter/free"
+    active_client, chosen_model = resolve_client_and_model(model)
     try:
-        response = client.chat.completions.create(
+        response = active_client.chat.completions.create(
             model=chosen_model,
             max_tokens=4096,
             messages=[
@@ -133,6 +225,18 @@ def stream_llm_response(prompt: str, model: str | None = None):
             details={"duration_ms": round(duration_ms, 2), "chunks": chunks_count, "tokens": total_tokens, "model": chosen_model}
         )
     except Exception as e:
+        if chunks_count == 0 and chosen_model != FAST_FREE_FALLBACK_MODEL:
+            log_tracker.add_event(
+                level="WARN",
+                component="LLM",
+                message=f"Stream primary ({chosen_model}) failed ({e}); falling back to {FAST_FREE_FALLBACK_MODEL}.",
+                details={"failed_model": chosen_model, "fallback": FAST_FREE_FALLBACK_MODEL}
+            )
+            fallback_reply = get_llm_response(prompt, model=FAST_FREE_FALLBACK_MODEL)
+            if fallback_reply:
+                yield fallback_reply
+                return
+
         duration_ms = (time.time() - start) * 1000
         metrics_tracker.record_llm_call(tokens_estimated=est_tokens, is_error=True)
         trace_tracker.record_span(
@@ -184,8 +288,11 @@ def run_llm_with_tools(
     """
     from app.tools.tool_registry import tool_registry
 
-    active_client = llm_client or client
-    chosen_model = model or "openrouter/free"
+    if llm_client is not None:
+        active_client = llm_client
+        chosen_model = model or get_default_fast_model()
+    else:
+        active_client, chosen_model = resolve_client_and_model(model)
     tool_schemas = tool_registry.to_openai_tools(allowed_tools)
     executed_tools: list[str] = []
 

@@ -98,12 +98,15 @@ const CodeBlock: React.FC<{ children: string; className?: string; onDiffPreview:
 };
 
 export const AVAILABLE_MODELS = [
+  { id: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", badge: "Fast", provider: "Google" },
+  { id: "openai/gpt-4o-mini", name: "GPT-4o Mini", badge: "Fast", provider: "OpenAI" },
+  { id: "openai/gpt-4.1-mini", name: "GPT-4.1 Mini", badge: "Coding", provider: "OpenAI" },
+  { id: "groq/llama-3.3-70b-versatile", name: "Llama 3.3 70B", badge: "Ultra-Fast", provider: "Groq / OR" },
+  { id: "nvidia/nemotron-3.5-lightning:free", name: "Nemotron 3.5 Lightning", badge: "Free", provider: "NVIDIA" },
   { id: "openrouter/free", name: "Auto Router (Free)", badge: "Adaptive", provider: "OpenRouter" },
-  { id: "deepseek/deepseek-r1:free", name: "DeepSeek R1", badge: "Reasoning", provider: "DeepSeek" },
-  { id: "meta-llama/llama-3.3-70b-instruct:free", name: "Llama 3.3 70B", badge: "General", provider: "Meta" },
-  { id: "google/gemini-2.0-flash-exp:free", name: "Gemini 2.0 Flash", badge: "Fast", provider: "Google" },
-  { id: "qwen/qwen-2.5-coder-32b-instruct:free", name: "Qwen 2.5 Coder", badge: "Code", provider: "Alibaba" },
 ];
+
+const DEFAULT_FAST_MODEL_ID = "google/gemini-2.5-flash-lite";
 
 export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
   activeRepoName,
@@ -117,9 +120,11 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
-  const [selectedModel, setSelectedModel] = useState<string>(
-    () => localStorage.getItem("devpilot_selected_model") || "openrouter/free"
-  );
+  const [selectedModel, setSelectedModel] = useState<string>(() => {
+    const saved = localStorage.getItem("devpilot_selected_model");
+    const isValidLive = AVAILABLE_MODELS.some((m) => m.id === saved) && saved !== "openrouter/free";
+    return isValidLive && saved ? saved : DEFAULT_FAST_MODEL_ID;
+  });
 
   const [diffCode, setDiffCode] = useState("");
   const [isDiffModalOpen, setIsDiffModalOpen] = useState(false);
@@ -566,7 +571,7 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
               <span className="text-zinc-500 hidden sm:inline">Model:</span>
               <span className="font-semibold text-zinc-100 max-w-[100px] sm:max-w-[130px] truncate">
-                {AVAILABLE_MODELS.find(m => m.id === selectedModel)?.name || "Auto Router"}
+                {AVAILABLE_MODELS.find(m => m.id === selectedModel)?.name || "Gemini 2.5 Flash-Lite"}
               </span>
               <ChevronDown size={12} className={`text-zinc-500 transition-transform ${openMenu === "model" ? "rotate-180 text-cyan-400" : ""}`} />
             </button>

@@ -19,12 +19,17 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379/0
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - DEFAULT_FAST_MODEL=${DEFAULT_FAST_MODEL:-}
       - LANGSMITH_TRACING=${LANGSMITH_TRACING}
       - LANGSMITH_API_KEY=${LANGSMITH_API_KEY}
       - LANGSMITH_PROJECT=${LANGSMITH_PROJECT}
     volumes:
       - .:/app
       - /Users:/Users
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
       # Docker-out-of-Docker: Mount docker socket to allow the backend 
       # to spin up isolated container runtimes for safe agent code execution.
       - /var/run/docker.sock:/var/run/docker.sock
@@ -39,9 +44,14 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379/0
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - DEFAULT_FAST_MODEL=${DEFAULT_FAST_MODEL:-}
     volumes:
       - .:/app
       - /Users:/Users
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       - redis

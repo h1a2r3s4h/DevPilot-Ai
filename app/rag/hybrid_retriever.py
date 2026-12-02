@@ -79,11 +79,15 @@ class HybridRetriever:
             k
         )
 
-        # 3. Fetch top-k vector search results (FAISS)
-        vector_results = self.vector.retrieve(
-            query,
-            k
-        )
+        # 3. Fetch top-k vector search results (FAISS), degrading gracefully to BM25 if embedding model is unavailable
+        try:
+            vector_results = self.vector.retrieve(
+                query,
+                k
+            )
+        except Exception as e:
+            print(f"[HybridRetriever Fallback] Vector retrieval unavailable ({e}), continuing with BM25 only.")
+            vector_results = []
 
         doc_map = {}
         rrf_scores = {}

@@ -1,3 +1,4 @@
+
 # tests/test_api_endpoints.py
 from app.core.guardrails import guardrails
 
@@ -183,6 +184,18 @@ def test_native_tool_registry_and_agent_eval():
     eval_summary = run_offline_agent_eval()
     assert eval_summary["native_tool_loop"] == "PASS"
     assert eval_summary["schema_count"] >= 4
+
+
+def test_fast_model_router_defaults():
+    """Verify fast inference model defaults and multi-provider slug routing."""
+    from app.services.llm_provider import get_default_fast_model, resolve_client_and_model
+
+    default_model = get_default_fast_model()
+    assert default_model != "openrouter/free"
+    _, resolved_groq_fallback = resolve_client_and_model("groq/llama-3.3-70b-versatile")
+    assert "llama-3.3-70b" in resolved_groq_fallback
+    _, resolved_flash = resolve_client_and_model("google/gemini-2.5-flash-lite")
+    assert resolved_flash == "google/gemini-2.5-flash-lite"
 
 
 if __name__ == "__main__":

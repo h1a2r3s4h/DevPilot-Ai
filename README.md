@@ -115,8 +115,14 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 Only `OPENROUTER_API_KEY` is required to start:
 
 ```env
-# Required: LLM API Key (Supports free and paid models)
+# Primary LLM API Key (Defaults to fast google/gemini-2.5-flash-lite via OpenRouter)
 OPENROUTER_API_KEY=sk-or-v1-xxxxxxxxxxxxxxxx
+
+# Optional Direct Ultra-Fast Providers (Auto-prioritized when configured)
+GROQ_API_KEY=
+GEMINI_API_KEY=
+OPENAI_API_KEY=
+DEFAULT_FAST_MODEL=
 
 # Optional: Cache & Task Queue (Defaults to local)
 REDIS_URL=redis://localhost:6379/0
