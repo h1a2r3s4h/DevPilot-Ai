@@ -35,7 +35,7 @@ interface StepNode {
   id: string;
   name: string;
   role: string;
-  status: "pending" | "running" | "completed" | "failed";
+  status: "pending" | "running" | "completed" | "failed" | "skipped";
   output?: string;
   tools?: string[];
 }
@@ -255,9 +255,11 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
       () => {
         setExecuting(false);
         setAbortController(null);
-        // Clear any leftover "running" status on skipped pipeline nodes
+        // Mark any unvisited pipeline nodes as skipped once execution finishes
         setNodes((prevNodes) =>
-          prevNodes.map((n) => (n.status === "running" ? { ...n, status: "pending" } : n))
+          prevNodes.map((n) =>
+            n.status === "running" || n.status === "pending" ? { ...n, status: "skipped" } : n
+          )
         );
         toast({ type: "success", title: "Execution Completed", description: "Multi-agent pipeline succeeded" });
       },
@@ -511,7 +513,7 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
                 Agent Pipeline Execution Timeline
               </span>
               <span className="text-[10px] font-mono text-zinc-500">
-                {rawSteps.length} of {nodes.length} Steps Complete
+                {nodes.filter((n) => n.status === "completed" || n.status === "failed").length} of {nodes.length} Agents Ran{rawSteps.length > 0 ? ` · ${rawSteps.length} Steps` : ""}
               </span>
             </div>
 
@@ -530,6 +532,10 @@ export const AgentWorkspace: React.FC<AgentWorkspaceProps> = ({ activeRepoName }
                   ) : node.status === "failed" ? (
                     <span className="flex items-center gap-1 text-rose-400 text-[10px] font-mono bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/30">
                       <XCircle size={11} /> Error
+                    </span>
+                  ) : node.status === "skipped" ? (
+                    <span className="text-zinc-500 text-[10px] font-mono bg-zinc-900/60 px-2 py-0.5 rounded-full border border-zinc-800/80">
+                      Skipped
                     </span>
                   ) : (
                     <span className="text-zinc-500 text-[10px] font-mono bg-zinc-900 px-2 py-0.5 rounded-full border border-zinc-800">
