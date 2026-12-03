@@ -40,6 +40,23 @@ Most AI coding assistants only generate text. If there is a syntax error or a br
 
 ---
 
+## 🧠 AST-Based Hybrid RAG Pipeline
+
+DevPilot AI uses an **AST-Based Hybrid RAG Pipeline with Reciprocal Rank Fusion, Cross-Encoder Reranking, and Redis Caching**:
+
+<div align="center">
+
+![DevPilot AI RAG Pipeline](./assets/rag_pipeline.jpg)
+
+</div>
+
+1. **Hybrid RAG:** Combines **BM25** (exact keyword/symbol search) + **FAISS** (semantic vector search).
+2. **AST-Based Code RAG:** Parses Python AST to keep functions and classes intact during chunking (rather than Graph RAG).
+3. **Reranked RAG:** Merges top-20 results via **Reciprocal Rank Fusion (RRF)** and filters to the top 8 with a **Cross-Encoder** (`ms-marco-MiniLM-L-6-v2`) within a 4,500-token budget.
+4. **Cached RAG:** Uses **Redis** to cache repeated retrieval queries for low-latency responses.
+
+---
+
 ## ✨ Key Features (To The Point)
 
 * 🔄 **LangGraph Closed-Loop Self-Healing**: Orchestrated via a compiled **LangGraph `StateGraph`** with typed `DevPilotGraphState` and conditional repair edges that automatically diagnose runtime errors and re-verify code in a sandbox (up to 2 auto-repair iterations).
