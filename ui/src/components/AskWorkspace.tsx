@@ -292,7 +292,7 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
     }
   }, [sessionId]);
 
-  // Persist messages whenever streaming finishes or session changes
+  // Persist messages whenever streaming finishes or session/messages update
   useEffect(() => {
     if (messages.length > 0 && !loading) {
       try {
@@ -310,7 +310,7 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
         console.warn("Storage save failed:", e);
       }
     }
-  }, [loading, sessionId]);
+  }, [messages, loading, sessionId]);
 
   // Track user manual scrolling: if user scrolls up to read, keep screen completely static!
   const handleChatScroll = () => {
@@ -381,15 +381,21 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
   };
 
   const extractCitations = (text: string): string[] => {
-    const regex = /(?:File:\s*|#\s*File:\s*)([\w./-]+\.\w+)/gi;
+    const fileHeaderRegex = /(?:File:\s*|#\s*File:\s*)([\w./-]+\.\w+)/gi;
+    const inlinePathRegex = /`((?:app|ui|tests|src|scripts)\/[\w./-]+\.\w+)`/gi;
     const matches: string[] = [];
     let match;
-    while ((match = regex.exec(text)) !== null) {
+    while ((match = fileHeaderRegex.exec(text)) !== null) {
       if (match[1] && !matches.includes(match[1])) {
         matches.push(match[1]);
       }
     }
-    return matches.slice(0, 5);
+    while ((match = inlinePathRegex.exec(text)) !== null) {
+      if (match[1] && !matches.includes(match[1])) {
+        matches.push(match[1]);
+      }
+    }
+    return matches.slice(0, 6);
   };
 
   const handleSubmit = async (overridePrompt?: string) => {
@@ -488,8 +494,13 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
 
   const handleRegenerate = (lastPrompt: string) => {
     if (loading) return;
-    // Remove last assistant message
-    setMessages((prev) => prev.slice(0, -1));
+    // Remove last assistant message and its preceding user message before re-submitting
+    setMessages((prev) => {
+      if (prev.length >= 2 && prev[prev.length - 1].role === "assistant" && prev[prev.length - 2].role === "user") {
+        return prev.slice(0, -2);
+      }
+      return prev.slice(0, -1);
+    });
     handleSubmit(lastPrompt);
   };
 
@@ -947,7 +958,11 @@ export const AskWorkspace: React.FC<AskWorkspaceProps> = ({
                                     if (!hasActualDiagramContent(cleanCode)) {
                                       return null;
                                     }
-                                    return <MermaidBlock>{cleanCode}</MermaidBlock>;
+                                    return (
+                                      <MermaidBlock isStreaming={loading && index === messages.length - 1}>
+                                        {cleanCode}
+                                      </MermaidBlock>
+                                    );
                                   }
 
                                   if (match) {

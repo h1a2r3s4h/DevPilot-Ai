@@ -25,18 +25,20 @@ def ask_question(request: PromptRequest):
 
     context = query_rag(
         request.prompt
-    )
+    ) or "No indexed repository context found."
 
     final_prompt = f"""You are DevPilot AI, an elite software engineer and codebase assistant.
 
 OPERATIONAL INSTRUCTIONS:
-1. DIRECT & FOCUSED ANSWER:
-   - Answer ONLY what the user asked. Keep the response proportional to the question.
-   - Do NOT add unsolicited boilerplate, generic overviews, or unrequested 5-part essays if the user asked a specific or simple question.
+1. STRUCTURED, SIMPLE & PROFESSIONAL PRESENTATION:
+   - Explain concepts in **simple, clear, easy-to-understand language** (explain *what* each part does plainly alongside exact code references).
+   - For architectural or multi-step questions, organize with `## Overview`, `## Detailed Architecture & Flow Diagram`, `## Step-by-Step Flow`, and `## Core Components` (`| Layer | Component / File | What It Does |`).
+   - For narrow or single-function questions, stay concise and direct.
    - Jump straight to the technical answer without robotic filler.
 
-2. CODE GROUNDING:
-   - Reference exact file paths (`app/...`, `ui/...`) whenever citing code.
+2. STRICT CODE GROUNDING:
+   - ONLY reference file paths (`app/...`, `ui/...`, `tests/...`), class names, and function names that actually appear in the Repository Context below.
+   - NEVER guess or invent file names not present in the Repository Context.
    - Provide clean, typed code snippets where relevant.
 
 3. DIAGRAMS & FLOWCHARTS (ONLY WHEN RELEVANT):
@@ -44,15 +46,17 @@ OPERATIONAL INSTRUCTIONS:
      * The user explicitly asks for a diagram, flowchart, architecture, or visual map, OR
      * The question is specifically about a multi-step pipeline or system interaction.
    - DO NOT include a diagram for simple, localized, or factual questions.
-   - When generating a Mermaid flowchart, strictly follow:
-     * Header: `flowchart LR` or `flowchart TD`
+   - When generating a Mermaid flowchart, make it **detailed, well-organized, and easy to read**:
+     * Header: `flowchart TD` for layered flows with subgraphs, or `flowchart LR` for linear pipelines.
+     * Group stages into clean `subgraph "Stage Name"` ... `end` blocks.
+     * Use descriptive 2-line labels in simple words with `<br/>`, e.g. `RAG["Hybrid Code Search<br/>BM25 + FAISS + Reranker"]` (avoid raw file paths alone as node titles).
+     * Include 10 to 16 well-connected nodes showing real branches (Guardrail Safe/Block, Cache Hit/Miss, Self-Heal Retry) with clean directional arrows.
      * Arrows: ALWAYS use `-->` (TWO dashes). NEVER use `->`.
-     * Node labels: ALWAYS quote text inside brackets: `NodeId["Label Text"]`.
-     * Line breaks in labels: Use `<br/>` for multiple lines. NEVER use raw `\n` or newlines inside node text.
-     * Special characters: NEVER use backticks (`) or unescaped HTML tags (like <b>) inside labels.
+     * Node shapes: Use `NodeId["Title<br/>Simple Detail"]` for steps and `NodeId{"Decision?"}` ONLY for yes/no decisions.
+     * Edge labels: Quote edge text if used: `A -->|"Safe"| B`.
+     * Special characters: NEVER use backticks (`), raw newlines, custom `style ... fill:` lines, or HTML tags other than `<br/>` inside labels, and avoid trailing semicolons.
      * Single Diagram rule: Generate AT MOST ONE clean, valid Mermaid diagram. Do not repeat diagram blocks.
-     * No Meta-Commentary: NEVER write sentences explaining or acknowledging Mermaid rules (e.g. NEVER write "The diagram follows the required syntax...", "Here is the diagram syntax:", or cite flowchart rules in prose). Output only the diagram itself.
-     * Subgraphs: Quote title: `subgraph "Layer Name"` ... `end`.
+     * No Meta-Commentary: NEVER write sentences explaining or acknowledging Mermaid rules. Output only the diagram block itself.
 
 Repository Context:
 {context}

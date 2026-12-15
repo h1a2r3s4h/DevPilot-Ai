@@ -29,10 +29,10 @@ export const configureMermaidTheme = () => {
       flowchart: {
         htmlLabels: true,
         curve: "basis",
-        nodeSpacing: 50,
-        rankSpacing: 50,
-        padding: 18,
-        useMaxWidth: false,
+        nodeSpacing: 45,
+        rankSpacing: 55,
+        padding: 16,
+        useMaxWidth: true,
       },
       themeVariables: {
         darkMode: true,
@@ -94,6 +94,9 @@ export function sanitizeMermaidCode(raw: string, aggressive: boolean = false): s
   // Remove backticks completely (often used by LLMs around URLs or variables)
   code = code.replace(/`/g, "");
 
+  // Normalize Windows CRLF newlines
+  code = code.replace(/\r\n/g, "\n");
+
   // Fix arrows: -> to -->, <- to <--
   code = code.replace(/(?<![-.=>])->(?!>)/g, "-->");
   code = code.replace(/(?<![<])<-(?![-.=<])/g, "<--");
@@ -101,27 +104,46 @@ export function sanitizeMermaidCode(raw: string, aggressive: boolean = false): s
   code = code.replace(/==\s+>/g, "==>");
   code = code.replace(/-\.\s+>/g, "-.->");
 
-  // Fix bracket labels: NodeId[...]
-  // Turn literal \n or \\n into <br/>, escape double quotes, ensure valid string quotes
-  code = code.replace(/([a-zA-Z0-9_-]+)\[([\s\S]*?)\](?=\s*(?:-->|==>|-\.->|---|\||\n|$))/g, (_match, id, inner) => {
+  // Helper to clean label text safely
+  const cleanLabelText = (inner: string) => {
     let cleanInner = inner.trim();
-    if (cleanInner.startsWith('"') && cleanInner.endsWith('"')) {
+    if (
+      (cleanInner.startsWith('"') && cleanInner.endsWith('"')) ||
+      (cleanInner.startsWith("'") && cleanInner.endsWith("'"))
+    ) {
       cleanInner = cleanInner.slice(1, -1);
     }
-    // Replace \n and \\n with <br/>
     cleanInner = cleanInner.replace(/\\n/g, "<br/>").replace(/\n/g, "<br/>");
-    // Escape internal double quotes to single quotes
     cleanInner = cleanInner.replace(/"/g, "'");
-
     if (aggressive) {
-      // Strip HTML tags like <b>, </b>, <span>, etc.
       cleanInner = cleanInner.replace(/<[^>]+>/g, "");
-      // Clean special characters that break Mermaid lexer
       cleanInner = cleanInner.replace(/[${}]/g, "");
     }
+    return cleanInner;
+  };
 
-    return `${id}["${cleanInner}"]`;
+  // Quote edge labels first (-->|text| and -- text -->) so node lookaheads match cleanly
+  code = code.replace(/(-->|==>|-\.->|---)\|([^|\n]+)\|/g, (_match, arrow, label) => {
+    const cleanEdge = cleanLabelText(label);
+    return `${arrow}|"${cleanEdge}"|`;
   });
+  code = code.replace(/--\s+([^-\n>]+?)\s+-->/g, (_match, label) => {
+    const cleanEdge = cleanLabelText(label);
+    return `-->|"${cleanEdge}"|`;
+  });
+
+  // Fix single-bracket labels: NodeId[...] without crossing lines or swallowing semicolons
+  // Skip special shapes like [[...]], [(...)], [/.../], [\...\]
+  code = code.replace(
+    /([a-zA-Z0-9_-]+)\[(?![\[(\/\\])([^\]\n]+?)\](?=\s*(?:;|-->|==>|-\.->|---|\||\n|$))/g,
+    (_match, id, inner) => `${id}["${cleanLabelText(inner)}"]`
+  );
+
+  // Fix diamond labels: NodeId{...} (skip {{...}} hexagons)
+  code = code.replace(
+    /([a-zA-Z0-9_-]+)\{(?!\{)([^\}\n]+?)\}(?=\s*(?:;|-->|==>|-\.->|---|\||\n|$))/g,
+    (_match, id, inner) => `${id}{"${cleanLabelText(inner)}"}`
+  );
 
   // Check for valid diagram declaration
   const validStarts = [
@@ -147,8 +169,13 @@ export function sanitizeMermaidCode(raw: string, aggressive: boolean = false): s
   let subgraphCount = 0;
   let endCount = 0;
 
-  for (let line of lines) {
+  for (const line of lines) {
     let l = line;
+
+    // Strip custom pastel inline node fills emitted by LLMs so dark theme text stays readable
+    if (/^\s*style\s+[a-zA-Z0-9_-]+\s+fill:/i.test(l)) {
+      continue;
+    }
 
     // Optional aggressive mode: strip subgraphs if they cause parsing bugs
     if (aggressive) {
@@ -161,13 +188,23 @@ export function sanitizeMermaidCode(raw: string, aggressive: boolean = false): s
     if (/^\s*subgraph\b/i.test(l)) subgraphCount++;
     if (/^\s*end\b/i.test(l)) endCount++;
 
-    // Fix unquoted subgraph titles: subgraph Frontend Layer -> subgraph "Frontend Layer"
-    const subgraphMatch = l.match(/^(\s*subgraph\s+)([^"\[\n]+)$/i);
+    // Normalize subgraph titles: subgraph 'Frontend' or subgraph Frontend Layer -> subgraph "Frontend"
+    const subgraphMatch = l.match(/^(\s*subgraph\s+)(.+)$/i);
     if (subgraphMatch) {
       const prefix = subgraphMatch[1];
-      const title = subgraphMatch[2].trim();
-      if (title && !title.startsWith('"') && !title.endsWith('"')) {
-        l = `${prefix}"${title}"`;
+      let title = subgraphMatch[2].trim();
+      // Leave explicit id["Title"] syntax untouched, otherwise quote cleanly
+      if (!/^[a-zA-Z0-9_-]+\s*\[/.test(title)) {
+        if (
+          (title.startsWith("'") && title.endsWith("'")) ||
+          (title.startsWith('"') && title.endsWith('"'))
+        ) {
+          title = title.slice(1, -1).trim();
+        }
+        title = title.replace(/"/g, "'");
+        if (title) {
+          l = `${prefix}"${title}"`;
+        }
       }
     }
 
@@ -187,9 +224,10 @@ export function sanitizeMermaidCode(raw: string, aggressive: boolean = false): s
 
 interface MermaidBlockProps {
   children: string;
+  isStreaming?: boolean;
 }
 
-const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
+const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children, isStreaming = false }) => {
   const [svg, setSvg] = useState<string>("");
   const [renderError, setRenderError] = useState<string | null>(null);
   const [showCode, setShowCode] = useState(false);
@@ -221,7 +259,7 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
   // Trackpad pinch-to-zoom (Wheel event with ctrlKey) and two-finger pan
   useEffect(() => {
     const attachWheel = (el: HTMLDivElement | null) => {
-      if (!el) return () => {};
+      if (!el) return () => { };
       const onWheel = (e: WheelEvent) => {
         e.preventDefault();
         // Trackpad pinch-to-zoom produces e.ctrlKey === true
@@ -267,6 +305,14 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
     let isMounted = true;
     configureMermaidTheme();
 
+    if (isStreaming) {
+      setLoading(true);
+      setRenderError(null);
+      return () => {
+        isMounted = false;
+      };
+    }
+
     const renderChart = async () => {
       if (!children.trim()) {
         setLoading(false);
@@ -291,9 +337,9 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
         const errEl = document.getElementById(`d${renderId}`);
         if (errEl) errEl.remove();
 
+        const fallbackRenderId = `mermaid-svg-fallback-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
         try {
           // Pass 2: Aggressive sanitization (strip problematic subgraphs)
-          const fallbackRenderId = `mermaid-svg-fallback-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
           const fallbackSanitized = sanitizeMermaidCode(children, true);
           const { svg: fallbackSvg } = await mermaid.render(fallbackRenderId, fallbackSanitized);
           if (isMounted) {
@@ -302,9 +348,9 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
             setLoading(false);
           }
         } catch (err2: any) {
-          const fallbackEl = document.getElementById(renderId);
+          const fallbackEl = document.getElementById(fallbackRenderId);
           if (fallbackEl) fallbackEl.remove();
-          const fallbackErrEl = document.getElementById(`d${renderId}`);
+          const fallbackErrEl = document.getElementById(`d${fallbackRenderId}`);
           if (fallbackErrEl) fallbackErrEl.remove();
 
           if (isMounted) {
@@ -323,7 +369,7 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [children, retryNonce]);
+  }, [children, retryNonce, isStreaming]);
 
   const handleCopy = () => {
     const textToCopy = sanitizeMermaidCode(children, false);
@@ -555,7 +601,7 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
         ) : (
           <div
             ref={containerRef}
-            className="p-6 select-none overflow-x-auto overflow-y-hidden flex justify-center bg-zinc-950/90 min-h-[280px] max-h-[580px] cursor-grab active:cursor-grabbing transition-colors"
+            className="p-4 sm:p-6 select-none overflow-auto flex justify-center items-start bg-zinc-950/90 min-h-[300px] max-h-[760px] cursor-grab active:cursor-grabbing transition-colors"
             style={{ touchAction: "none" }}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
@@ -577,16 +623,31 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
               }
               .devpilot-mermaid-svg svg {
                 background: transparent !important;
-                width: 100% !important;
+                width: auto !important;
                 max-width: 100% !important;
                 height: auto !important;
-                min-height: 220px !important;
+                max-height: 700px !important;
                 display: block !important;
+                margin: 0 auto !important;
               }
-              .devpilot-mermaid-svg svg text {
+              .devpilot-mermaid-svg svg text,
+              .devpilot-mermaid-svg .nodeLabel,
+              .devpilot-mermaid-svg .edgeLabel,
+              .devpilot-mermaid-svg .cluster-label {
                 font-family: 'JetBrains Mono', ui-monospace, monospace !important;
                 font-size: 13px !important;
                 fill: #f8fafc !important;
+                color: #f8fafc !important;
+              }
+              .devpilot-mermaid-svg .edgeLabel rect,
+              .devpilot-mermaid-svg .labelBkg {
+                background-color: #09090b !important;
+                fill: #09090b !important;
+              }
+              .devpilot-mermaid-svg .cluster rect {
+                stroke: #1e293b !important;
+                fill: rgba(15, 23, 42, 0.45) !important;
+                rx: 12px !important;
               }
               .devpilot-mermaid-svg .node rect,
               .devpilot-mermaid-svg .node circle,
@@ -725,7 +786,7 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
             onTouchCancel={handleTouchEnd}
           >
             {/* Grid Pattern Background */}
-            <div 
+            <div
               className="absolute inset-0 pointer-events-none opacity-20"
               style={{
                 backgroundImage: "radial-gradient(#22d3ee 1px, transparent 1px)",
@@ -761,9 +822,9 @@ const MermaidBlockRenderer: React.FC<MermaidBlockProps> = ({ children }) => {
   );
 };
 
-export const MermaidBlock: React.FC<MermaidBlockProps> = ({ children }) => {
+export const MermaidBlock: React.FC<MermaidBlockProps> = ({ children, isStreaming = false }) => {
   if (!children || !children.trim() || !hasActualDiagramContent(children)) {
     return null;
   }
-  return <MermaidBlockRenderer>{children}</MermaidBlockRenderer>;
+  return <MermaidBlockRenderer isStreaming={isStreaming}>{children}</MermaidBlockRenderer>;
 };

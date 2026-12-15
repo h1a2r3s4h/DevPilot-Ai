@@ -35,10 +35,19 @@ def ask_stream(request: Request, body: StreamRequest):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
         )
 
-    cache_key = f"rag:{body.model or 'default'}:" + hashlib.md5(body.prompt.encode("utf-8")).hexdigest()
+    repo_tag = "default"
+    try:
+        from app.routes.upload_repo import load_active_repo
+        active = load_active_repo()
+        if active and active.get("name"):
+            repo_tag = active["name"]
+    except Exception:
+        pass
+
+    cache_key = f"rag:{repo_tag}:{body.model or 'default'}:" + hashlib.md5(body.prompt.encode("utf-8")).hexdigest()
 
     cached_response = get_cache(cache_key)
-    if cached_response:
+    if cached_response and not str(cached_response).lstrip().startswith(("❌ API Error", "⚠️ **Model Notice**", "🛡️ **Security Guardrail")):
         def cached_generator():
             yield f"data: {json.dumps(cached_response)}\n\n"
             yield "data: [DONE]\n\n"
@@ -48,7 +57,7 @@ def ask_stream(request: Request, body: StreamRequest):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
         )
 
-    context = query_rag(body.prompt)
+    context = query_rag(body.prompt) or "No indexed repository context found."
 
     # Fetch conversational session memory context if available
     mem_ctx = memory_service.get_context(body.user_id, body.session_id, body.prompt)
@@ -58,13 +67,19 @@ def ask_stream(request: Request, body: StreamRequest):
     final_prompt = f"""You are DevPilot AI, an elite software engineer and codebase assistant.
 
 OPERATIONAL INSTRUCTIONS:
-1. DIRECT & FOCUSED ANSWER:
-   - Answer ONLY what the user asked. Keep the response proportional to the question.
-   - Do NOT add unsolicited boilerplate, generic overviews, or unrequested 5-part essays if the user asked a specific or simple question.
-   - Jump straight to the technical answer without robotic filler (never start with "Based on the provided context...").
+1. STRUCTURED, SIMPLE & PROFESSIONAL PRESENTATION:
+   - Explain technical concepts in **simple, clear, easy-to-understand language** (avoid unnecessary jargon; explain *what* each step does plainly alongside the code details).
+   - Organize broad, architectural, or multi-step answers cleanly with:
+     * `## Overview` (2-3 simple sentences summarizing the big picture)
+     * `## Detailed Architecture & Flow Diagram` (1 clean, detailed Mermaid diagram)
+     * `## Step-by-Step Flow` (clear numbered steps in simple language showing input -> processing -> output)
+     * `## Core Components` (clean Markdown table: `| Layer | Component / File | What It Does |`)
+   - For narrow or single-function questions, stay concise and direct without extra boilerplate.
+   - Jump straight into the technical answer with zero filler (never start with "Based on the provided context...").
 
-2. CODE GROUNDING:
-   - Reference exact file paths (`app/routes/ask.py`, `ui/src/...`) and line details whenever citing code.
+2. STRICT CODE GROUNDING:
+   - ONLY reference file paths (`app/...`, `ui/...`, `tests/...`), class names, and function names that actually appear in the Repository Context below.
+   - NEVER guess or invent plausible-sounding file paths that are not in the Repository Context. If something is missing from the retrieved context, say so clearly.
    - Provide production-ready, typed code snippets where relevant.
 
 3. DIAGRAMS & FLOWCHARTS (ONLY WHEN RELEVANT):
@@ -72,16 +87,17 @@ OPERATIONAL INSTRUCTIONS:
      * The user explicitly asks for a diagram, flowchart, architecture, or visual map, OR
      * The question specifically asks about a multi-step request flow or system pipeline.
    - DO NOT include a diagram for simple, localized, or factual questions.
-   - When generating a Mermaid flowchart, strictly follow:
-     * Header: `flowchart LR` or `flowchart TD`
+   - When generating a Mermaid flowchart, make it **detailed, well-organized, and easy to read**:
+     * Header: `flowchart TD` for layered flows with subgraphs, or `flowchart LR` for linear pipelines.
+     * Group stages into clean `subgraph "Stage Name"` ... `end` blocks (e.g. `"1. User & API"`, `"2. Security & Search"`, `"3. AI Agents & Sandbox"`, `"4. Verified Output"`).
+     * Use descriptive 2-line labels in simple words with `<br/>`, e.g. `RAG["Hybrid Code Search<br/>BM25 + FAISS + Reranker"]` (do NOT put raw file paths alone as node titles).
+     * Include 10 to 16 well-connected nodes showing real branches (such as Guardrail Safe/Block, Cache Hit/Miss, or Self-Heal Retry) with clean directional arrows.
      * Arrows: ALWAYS use `-->` (TWO dashes). NEVER use `->`.
-     * Node labels: ALWAYS quote text inside brackets: `NodeId["Label Text"]`.
-     * Line breaks in labels: Use `<br/>` for multiple lines. NEVER use raw `\n` or newlines inside node text.
-     * Special characters: NEVER use backticks (`) or unescaped HTML tags (like <b>) inside labels.
+     * Node shapes: Use `NodeId["Title<br/>Simple Detail"]` for steps and `NodeId{"Decision?"}` ONLY for yes/no branches.
+     * Edge labels: Quote edge text if used: `A -->|"Safe"| B`.
+     * Special characters: NEVER use backticks (`), raw `\n`, custom `style ... fill:` lines, or HTML tags other than `<br/>` inside labels, and avoid trailing semicolons.
      * Single Diagram rule: Generate AT MOST ONE clean, valid Mermaid diagram. Do not repeat diagram blocks.
-     * No Meta-Commentary: NEVER write sentences explaining or acknowledging Mermaid rules (e.g. NEVER write "The diagram follows the required syntax...", "Here is the diagram syntax:", or cite flowchart rules in prose). Output only the diagram itself.
-     * File paths: ALWAYS quote: `PathNode["/app/routes/stream.py"]`.
-     * Subgraphs: Quote title: `subgraph "Layer Name"` ... `end`.
+     * No Meta-Commentary: NEVER write sentences explaining or acknowledging Mermaid rules. Output only the diagram block itself.
 
 Recent Conversation Context:
 {past_convo}
@@ -95,23 +111,28 @@ Answer:"""
 
     def token_generator():
         full_answer = ""
+        is_error_output = False
         for token in stream_llm_response(final_prompt, model=body.model):
+            if token.lstrip().startswith("❌ API Error:"):
+                is_error_output = True
             full_answer += token
             yield f"data: {json.dumps(token)}\n\n"
 
         if not full_answer.strip():
+            is_error_output = True
             fallback = "⚠️ **Model Notice**: No tokens were streamed from upstream provider. Please check OpenRouter connection or click **Regenerate**."
             full_answer = fallback
             yield f"data: {json.dumps(fallback)}\n\n"
 
-        # Redact secrets and store interaction into session memory
+        # Redact secrets and cache/store only valid non-error responses
         sanitized_answer = guardrails.redact_secrets(full_answer)
-        set_cache(cache_key, sanitized_answer)
-        try:
-            memory_service.store_interaction(body.user_id, body.session_id, "user", body.prompt)
-            memory_service.store_interaction(body.user_id, body.session_id, "assistant", sanitized_answer)
-        except Exception:
-            pass
+        if not is_error_output:
+            set_cache(cache_key, sanitized_answer)
+            try:
+                memory_service.store_interaction(body.user_id, body.session_id, "user", body.prompt)
+                memory_service.store_interaction(body.user_id, body.session_id, "assistant", sanitized_answer)
+            except Exception:
+                pass
 
         yield "data: [DONE]\n\n"
 

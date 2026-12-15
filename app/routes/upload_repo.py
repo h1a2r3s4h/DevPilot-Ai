@@ -130,47 +130,56 @@ def chunk_code_lines(
     return chunks
 
 # Smart Python chunker using AST (Abstract Syntax Tree):
-# Instead of cutting code at random line numbers, this extracts whole functions and classes together.
+# Extracts top-level functions and classes cleanly without duplicating nested methods.
 def chunk_by_ast(source: str, file_path: str) -> list[str]:
     chunks = []
     lines = source.split("\n")
     try:
-        # Parse the Python source code into a syntax tree
         tree = ast.parse(source)
-        # Walk through all elements (nodes) in the tree
-        for node in ast.walk(tree):
-            # If the node is a function or a class definition
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 start = node.lineno - 1
                 end = node.end_lineno
                 chunk_lines = lines[start:end]
                 chunk = "\n".join(chunk_lines)
-
                 if not chunk.strip():
                     continue
-
-                # Add helpful header comments describing file, type (class/function), and name
-                chunk_with_context = (
-                    f"# FILE: {file_path}\n"
-                    f"# TYPE: {'class' if isinstance(node, ast.ClassDef) else 'function'}\n"
-                    f"# NAME: {node.name}\n\n{chunk}"
-                )
-
-                # If the function/class is larger than 60 lines, split it into smaller line sub-chunks
                 if len(chunk_lines) > 60:
-                    sub_chunks = chunk_code_lines(chunk, chunk_size=40, overlap=10)
-                    for sc in sub_chunks:
-                        chunks.append(f"# FILE: {file_path}\n# NAME : {node.name} (partial)\n\n{sc}")
+                    for sc in chunk_code_lines(chunk, chunk_size=40, overlap=10):
+                        chunks.append(f"# FILE: {file_path}\n# TYPE: function\n# NAME: {node.name} (partial)\n\n{sc}")
                 else:
-                    chunks.append(chunk_with_context)
+                    chunks.append(f"# FILE: {file_path}\n# TYPE: function\n# NAME: {node.name}\n\n{chunk}")
 
+            elif isinstance(node, ast.ClassDef):
+                start = node.lineno - 1
+                end = node.end_lineno
+                chunk_lines = lines[start:end]
+                chunk = "\n".join(chunk_lines)
+                if not chunk.strip():
+                    continue
+                if len(chunk_lines) <= 60:
+                    chunks.append(f"# FILE: {file_path}\n# TYPE: class\n# NAME: {node.name}\n\n{chunk}")
+                else:
+                    # Extract individual methods of large classes without duplicating the whole class body
+                    method_nodes = [n for n in node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+                    if method_nodes:
+                        header_end = method_nodes[0].lineno - 1
+                        class_header = "\n".join(lines[start:header_end]).strip()
+                        if class_header:
+                            chunks.append(f"# FILE: {file_path}\n# TYPE: class\n# NAME: {node.name}\n\n{class_header}")
+                        for m in method_nodes:
+                            m_chunk = "\n".join(lines[m.lineno - 1 : m.end_lineno])
+                            if m_chunk.strip():
+                                chunks.append(f"# FILE: {file_path}\n# TYPE: method\n# NAME: {node.name}.{m.name}\n\n{m_chunk}")
+                    else:
+                        for sc in chunk_code_lines(chunk, chunk_size=40, overlap=10):
+                            chunks.append(f"# FILE: {file_path}\n# TYPE: class\n# NAME: {node.name} (partial)\n\n{sc}")
     except SyntaxError:
-        # If code has invalid Python syntax, fallback to standard line chunking below
         pass
 
     # If AST didn't produce any chunks (e.g. script with only top-level code), fall back to line chunking
     if not chunks:
-        chunks = chunk_code_lines(source, chunk_size=30, overlap=10)
+        chunks = [f"# FILE: {file_path}\n\n{c}" for c in chunk_code_lines(source, chunk_size=30, overlap=10)]
 
     return chunks
 
