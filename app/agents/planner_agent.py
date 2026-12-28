@@ -4,6 +4,7 @@ from app.tools.tool_registry import tool_registry
 from app.services.llm_provider import resolve_client_and_model, get_default_fast_model
 import json
 import instructor
+from functools import lru_cache
 from pydantic import BaseModel, Field
 from typing import List, Literal
 
@@ -28,9 +29,11 @@ class ExecutionPlan(BaseModel):
         description="The sequence of execution steps to accomplish the task."
     )
 
-# Wrap the fastest configured provider client with instructor for structured output enforcement
-_planner_client, _planner_default_model = resolve_client_and_model()
-instructor_client = instructor.from_openai(_planner_client, mode=instructor.Mode.JSON)
+# Wrap a configured provider only when planning is requested. Schema imports and
+# deterministic offline evaluations do not need any inference credentials.
+@lru_cache(maxsize=4)
+def _get_instructor_client(client):
+    return instructor.from_openai(client, mode=instructor.Mode.JSON)
 
 def create_planner_agent():
     return Agent(
@@ -122,11 +125,9 @@ User Request:
     try:
         # Enforce structured output matching ExecutionPlan schema on fastest active inference provider
         active_client, active_model = resolve_client_and_model(get_default_fast_model())
-        active_instructor = (
-            instructor.from_openai(active_client, mode=instructor.Mode.JSON)
-            if active_client is not _planner_client
-            else instructor_client
-        )
+        if active_client is None:
+            raise RuntimeError("No credentials configured for the selected LLM provider")
+        active_instructor = _get_instructor_client(active_client)
         plan: ExecutionPlan = active_instructor.chat.completions.create(
             model=active_model,
             response_model=ExecutionPlan,

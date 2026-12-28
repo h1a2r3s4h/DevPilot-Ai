@@ -22,7 +22,8 @@ numpy
 # Agents
 crewai
 langgraph
-mcp
+# The stdio server uses the MCP 1.x low-level decorator API.
+mcp>=1.30,<2
 
 # Rate Limiting
 slowapi

@@ -198,6 +198,40 @@ def test_fast_model_router_defaults():
     assert resolved_flash == "google/gemini-2.5-flash-lite"
 
 
+def test_llm_provider_without_credentials():
+    """Offline imports and routing remain usable without enabling external inference."""
+    from unittest.mock import patch
+    from app.services import llm_provider as provider
+    from app.agents.planner_agent import plan_task
+
+    with patch.multiple(provider, client=None, _groq_client=None,
+                        _gemini_client=None, _openai_direct_client=None):
+        model_client, slug = provider.resolve_client_and_model("groq/llama-3.3-70b-versatile")
+        assert model_client is None
+        assert slug == "meta-llama/llama-3.3-70b-instruct"
+        assert provider.get_llm_response("test", model="google/gemini-2.5-flash-lite") is None
+        assert "No credentials configured" in "".join(provider.stream_llm_response("test", model="google/gemini-2.5-flash-lite"))
+        assert provider.run_llm_with_tools("test", allowed_tools=["code_executor"], model="google/gemini-2.5-flash-lite") == (None, [])
+        assert plan_task("test")["steps"][-1]["agent"] == "executor"
+
+
+def test_llm_provider_direct_without_openrouter():
+    """A configured direct provider works even when OpenRouter is unconfigured."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+    from app.services import llm_provider as provider
+
+    direct_client = Mock()
+    direct_client.chat.completions.create.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="Direct reply"))]
+    )
+    with patch.multiple(provider, client=None, _groq_client=direct_client,
+                        _gemini_client=None, _openai_direct_client=None):
+        assert provider.resolve_client_and_model("groq/llama-3.3-70b-versatile") == (direct_client, "llama-3.3-70b-versatile")
+        assert provider.get_llm_response("test", model="groq/llama-3.3-70b-versatile") == "Direct reply"
+        direct_client.chat.completions.create.assert_called_once()
+
+
 def test_mcp_server_and_routes():
     """Verify standalone MCP stdio tool definitions, HTTP MCP endpoints, and MCP guardrails."""
     import asyncio
