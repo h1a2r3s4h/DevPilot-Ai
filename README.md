@@ -156,7 +156,9 @@ LANGSMITH_PROJECT=devpilot-ai
 
 ---
 
-## 🧪 Testing & Evaluations
+## 🧪 Testing, Evaluations & CI/CD
+
+Automated **GitHub Actions CI/CD** (`.github/workflows/ci.yml`) runs on every push and pull request to verify Python compilation, all 15 backend security/API tests, offline LangGraph & tool-calling trajectory evaluations, and the TypeScript/Vite frontend build.
 
 Run all backend security, access control, tool-calling, and self-healing tests:
 
@@ -170,11 +172,20 @@ Run automated Agent Trajectory & Native Function-Calling Evaluation (add `--live
 PYTHONPATH=. ./venv/bin/python tests/eval_agent.py
 ```
 
-Run RAG Retrieval Evaluation (MRR & Hit@K):
+Run RAG Retrieval Evaluation (MRR & Hit@K) and RAG Faithfulness (LLM-as-a-Judge):
 
 ```bash
 PYTHONPATH=. ./venv/bin/python tests/eval_rag.py
+PYTHONPATH=. ./venv/bin/python tests/test_eval.py
 ```
+
+### 📈 RAG Retrieval Benchmark (`tests/rag_eval_report.md`)
+
+| Retrieval Pipeline | MRR | Hit@1 | Hit@3 | Hit@5 | Avg Latency |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **BM25 Keyword Search** | `1.0000` | `100.0%` | `100.0%` | `100.0%` | `0.8ms` |
+| **FAISS Vector Search** | `0.8542` | `75.0%` | `100.0%` | `100.0%` | `71.5ms` |
+| **Hybrid RAG (BM25 + FAISS + Reranker)** | **`0.8750`** | **`87.5%`** | **`87.5%`** | **`87.5%`** | `463.9ms` |
 
 Build the frontend to verify zero errors:
 ```bash
@@ -204,12 +215,14 @@ cd ui && npm run build
 
 ```
 devpilot-ai/
+├── .github/workflows/   # GitHub Actions CI/CD (backend tests, agent eval, Vite build)
 ├── app/
 │   ├── agents/          # Multi-agent orchestrator, planner, coder, debugger, executor
 │   ├── core/            # Guardrails (injection defense, secret redaction, rate limiter)
 │   ├── rag/             # BM25, FAISS VectorStore, AST chunker, Cross-Encoder
 │   ├── routes/          # FastAPI API routes (ask, stream, agent, diff, upload)
 │   └── tasks/           # Celery execution tasks & sandboxed Docker runner
+├── tests/               # API/security tests, RAG benchmarks, & LLM-as-a-judge evals
 ├── ui/
 │   ├── src/components/  # React components (AskWorkspace, AgentWorkspace, MermaidBlock)
 │   └── src/index.css    # Cyber Obsidian dark theme & touch gesture styles

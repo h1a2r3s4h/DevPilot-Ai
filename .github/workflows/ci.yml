@@ -30,8 +30,16 @@ jobs:
           python -m py_compile app/main.py app/core/*.py app/routes/*.py app/rag/*.py app/tasks/*.py app/agents/*.py
 
       - name: Run Unit Tests
-        run: |
-          python -c "from tests.test_api_endpoints import *; test_guardrails_prompt_injection_blocked(); test_guardrails_destructive_command_blocked(); test_guardrails_safe_prompt_allowed(); test_guardrails_code_execution_safety(); test_guardrails_secret_redaction(); test_observability_health_check(); test_observability_metrics_tracker(); test_diff_generator(); print('All unit tests passed successfully!')"
+        env:
+          PYTHONPATH: .
+          LANGSMITH_TRACING: "false"
+        run: python tests/test_api_endpoints.py
+
+      - name: Run Offline Agent & LangGraph Trajectory Eval
+        env:
+          PYTHONPATH: .
+          LANGSMITH_TRACING: "false"
+        run: python tests/eval_agent.py
 
   frontend-build:
     name: Frontend TypeScript & Vite Build
