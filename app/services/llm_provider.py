@@ -8,10 +8,17 @@ from openai import OpenAI
 from app.config.settings import settings
 from app.core.observability import metrics_tracker, log_tracker, trace_tracker
 
-client = OpenAI(
-    api_key=settings.OPENROUTER_API_KEY,
-    base_url="https://openrouter.ai/api/v1",
-    timeout=35.0,
+# OpenRouter is optional, just like the other providers. Offline tools, schema
+# imports and evaluations must not require credentials for an LLM API.
+_openrouter_key = os.getenv("OPENROUTER_API_KEY") or settings.OPENROUTER_API_KEY
+client = (
+    OpenAI(
+        api_key=_openrouter_key,
+        base_url="https://openrouter.ai/api/v1",
+        timeout=35.0,
+    )
+    if _openrouter_key
+    else None
 )
 
 # Optional direct ultra-fast provider clients (activated automatically when env keys are set)
@@ -60,7 +67,7 @@ def get_default_fast_model() -> str:
     return "google/gemini-2.5-flash-lite"
 
 
-def resolve_client_and_model(requested_model: str | None = None) -> tuple[OpenAI, str]:
+def resolve_client_and_model(requested_model: str | None = None) -> tuple[OpenAI | None, str]:
     """Route a model slug cleanly to Groq, Gemini Direct, OpenAI Direct, or OpenRouter."""
     raw = (requested_model or "").strip() or get_default_fast_model()
 
@@ -101,6 +108,8 @@ def get_llm_response(prompt: str, model: str | None = None) -> str:
     est_tokens = len(prompt.split()) + 150
     active_client, chosen_model = resolve_client_and_model(model)
     try:
+        if active_client is None:
+            raise RuntimeError("No credentials configured for the selected LLM provider. Configure its API key or choose a configured provider.")
         response = active_client.chat.completions.create(
             model=chosen_model,
             max_tokens=4096,
@@ -132,7 +141,7 @@ def get_llm_response(prompt: str, model: str | None = None) -> str:
         )
         return content
     except Exception as e:
-        if chosen_model != FAST_FREE_FALLBACK_MODEL:
+        if client is not None and chosen_model != FAST_FREE_FALLBACK_MODEL:
             log_tracker.add_event(
                 level="WARN",
                 component="LLM",
@@ -181,6 +190,8 @@ def stream_llm_response(prompt: str, model: str | None = None):
     generated_text = ""
     active_client, chosen_model = resolve_client_and_model(model)
     try:
+        if active_client is None:
+            raise RuntimeError("No credentials configured for the selected LLM provider. Configure its API key or choose a configured provider.")
         response = active_client.chat.completions.create(
             model=chosen_model,
             max_tokens=4096,
@@ -225,7 +236,7 @@ def stream_llm_response(prompt: str, model: str | None = None):
             details={"duration_ms": round(duration_ms, 2), "chunks": chunks_count, "tokens": total_tokens, "model": chosen_model}
         )
     except Exception as e:
-        if chunks_count == 0 and chosen_model != FAST_FREE_FALLBACK_MODEL:
+        if client is not None and chunks_count == 0 and chosen_model != FAST_FREE_FALLBACK_MODEL:
             log_tracker.add_event(
                 level="WARN",
                 component="LLM",
@@ -307,6 +318,8 @@ def run_llm_with_tools(
     for _ in range(max_iterations):
         start = time.time()
         try:
+            if active_client is None:
+                raise RuntimeError("No credentials configured for the selected LLM provider. Configure its API key or choose a configured provider.")
             response = active_client.chat.completions.create(
                 model=chosen_model,
                 max_tokens=4096,
